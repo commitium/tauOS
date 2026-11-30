@@ -1,0 +1,38 @@
+project(
+  'tauOS',
+  'c',
+  version: '28.0',
+  license: 'GPL-3.0-only',
+  meson_version: '>=1.3',
+  default_options: ['c_std=c17', 'warning_level=3'],
+)
+
+release_config = configuration_data()
+release_config.set_quoted('TAUOS_VERSION', meson.project_version())
+configure_file(output: 'tauos-version.h', configuration: release_config)
+
+wlroots = dependency('wlroots-0.20', version: '>=0.20.0')
+wayland_server = dependency('wayland-server')
+pixman = dependency('pixman-1')
+protocols = dependency('wayland-protocols')
+scanner = find_program('wayland-scanner', native: true)
+xdg_shell_xml = protocols.get_variable(pkgconfig: 'pkgdatadir') / 'stable/xdg-shell/xdg-shell.xml'
+
+xdg_shell_server = custom_target(
+  'xdg-shell-server-header',
+  input: xdg_shell_xml,
+  output: 'xdg-shell-protocol.h',
+  command: [scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+
+tauway = executable(
+  'tauway',
+  ['tauway/main.c', xdg_shell_server],
+  dependencies: [wlroots, wayland_server, pixman],
+  c_args: ['-D_POSIX_C_SOURCE=200809L', '-DWLR_USE_UNSTABLE'],
+  install: true,
+)
+
+test('tauway help', tauway, args: ['--help'])
+
+subdir('tests')
