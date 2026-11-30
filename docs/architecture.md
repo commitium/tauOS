@@ -4,6 +4,10 @@
 
 Use upstream FreeBSD on amd64. The development baseline is FreeBSD 15.1. Its scheduled support ends March 31, 2027, before Amsterdam's April 8 target, so select and revalidate a supported FreeBSD release before shipping. Preserve the kernel ABI, bootloader, base libraries, system services, and `pkg` integration. Install GNU utilities from packages and make their use opt-in for interactive and development workflows. Any change to base command resolution needs an audit of shell scripts, package scripts, and recovery commands. [FreeBSD release information](https://www.freebsd.org/releases/)
 
+## Development image
+
+The first image assembles upstream FreeBSD base and kernel release archives into a fresh UFS root. The build installs FreeBSD Ports packages for GNU Bash, GNU coreutils, and the compositor's runtime dependencies. GNU tools keep their packaged command names, including `gls`. The build packages tauWay with its headless check and adds it using `pkg`. BIOS and UEFI loaders share a GPT disk. The image targets a local VM console and has no installer.
+
 ## Wayland compositor
 
 tauWay uses the wlroots 0.20 library. Its FreeBSD port supports software rendering and can build DRM/KMS and libinput backends with FreeBSD dependencies. The prototype uses Pixman with one fixed virtual output. A nested compositor with input and focus is the next desktop milestone. Direct hardware testing needs a FreeBSD graphics driver, seat management, and an exercise of console switching and session teardown. [FreeBSD wlroots port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/wlroots020/Makefile) · [FreeBSD Wayland handbook](https://docs.freebsd.org/en/books/handbook/wayland/)

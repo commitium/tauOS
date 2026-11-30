@@ -1,0 +1,10 @@
+NAME=tauOS
+ID=tauos
+ID_LIKE=freebsd
+PRETTY_NAME="tauOS @TAUOS_RELEASE@ Amsterdam"
+VERSION="@TAUOS_RELEASE@ (Amsterdam)"
+VERSION_ID=@TAUOS_VERSION@
+VERSION_CODENAME=amsterdam
+VARIANT="Development VM"
+VARIANT_ID=development
+HOME_URL="https://github.com/commitium/tauOS"

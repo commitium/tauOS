@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+exec /bin/sh /usr/local/libexec/tauway/headless.sh \
+    /usr/local/bin/tauway /usr/local/libexec/tauway/headless-client @TAUOS_RELEASE@

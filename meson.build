@@ -1,7 +1,7 @@
 project(
   'tauOS',
   'c',
-  version: '28.0',
+  version: '28.0-dev.1',
   license: 'GPL-3.0-only',
   meson_version: '>=1.3',
   default_options: ['c_std=c17', 'warning_level=3'],
@@ -9,7 +9,10 @@ project(
 
 release_config = configuration_data()
 release_config.set_quoted('TAUOS_VERSION', meson.project_version())
+release_config.set('TAUOS_RELEASE', meson.project_version())
 configure_file(output: 'tauos-version.h', configuration: release_config)
+configure_file(input: 'image/os-release.in', output: 'tauos-os-release', configuration: release_config)
+configure_file(input: 'image/tauway-check.in', output: 'tauway-check', configuration: release_config)
 
 wlroots = dependency('wlroots-0.20', version: '>=0.20.0')
 wayland_server = dependency('wayland-server')
