@@ -22,6 +22,8 @@ struct client {
 struct surface_state {
 	bool configured;
 	bool presented;
+	bool maximized;
+	int32_t width, height;
 };
 
 static void bind_global(void *data, struct wl_registry *registry, uint32_t name,
@@ -54,6 +56,35 @@ static void frame_done(void *data, struct wl_callback *callback, uint32_t time) 
 	struct surface_state *state = data;
 	wl_callback_destroy(callback);
 	state->presented = true;
+}
+
+static void window_configure(void *data, struct xdg_toplevel *window, int32_t width,
+		int32_t height, struct wl_array *states) {
+	(void)window;
+	struct surface_state *state = data;
+	state->width = width;
+	state->height = height;
+	state->maximized = false;
+	uint32_t *flag;
+	wl_array_for_each(flag, states) {
+		if (*flag == XDG_TOPLEVEL_STATE_MAXIMIZED) {
+			state->maximized = true;
+		}
+	}
+}
+
+static bool check_maximize(struct wl_display *display, struct xdg_toplevel *window,
+		struct surface_state *state, bool maximize) {
+	if (maximize) {
+		xdg_toplevel_set_maximized(window);
+	} else {
+		xdg_toplevel_unset_maximized(window);
+	}
+	while (state->maximized != maximize && wl_display_dispatch(display) >= 0) {
+	}
+	return state->maximized == maximize &&
+		(maximize ? state->width > SIZE && state->height > SIZE :
+			state->width == SIZE && state->height == SIZE);
 }
 
 static struct wl_buffer *create_buffer(struct wl_shm *shm) {
@@ -137,7 +168,14 @@ int main(void) {
 	struct wl_surface *surface = wl_compositor_create_surface(client.compositor);
 	struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(client.shell, surface);
 	struct xdg_toplevel *window = xdg_surface_get_toplevel(xdg_surface);
+	static const struct xdg_toplevel_listener window_events = { .configure = window_configure };
+	xdg_toplevel_add_listener(window, &window_events, &window_state);
 	if (!submit_frame(display, surface, xdg_surface, buffer, &window_state)) {
+		goto disconnect;
+	}
+	if (!check_maximize(display, window, &window_state, true) ||
+			!check_maximize(display, window, &window_state, false)) {
+		fputs("The compositor did not maximize and restore the window\n", stderr);
 		goto disconnect;
 	}
 

@@ -5,9 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include <wayland-server-core.h>
+#include <wlr/backend.h>
 #include <wlr/backend/headless.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/pixman.h>
@@ -15,78 +15,93 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_subcompositor.h>
+#include <wlr/types/wlr_viewporter.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
 
 #include "tauos-version.h"
 #include "xdg-shell-protocol.h"
+#include "server.h"
 
 enum { OUTPUT_WIDTH = 1280, OUTPUT_HEIGHT = 720 };
+enum backend_mode { HEADLESS, NESTED, DRM };
 
-struct compositor {
-	struct wl_display *display;
-	struct wlr_backend *backend;
-	struct wlr_renderer *renderer;
-	struct wlr_allocator *allocator;
-	struct wlr_output_layout *layout;
-	struct wlr_scene *scene;
-	struct wlr_scene_output *scene_output;
-	struct wl_listener frame;
-	struct wl_listener new_toplevel;
-	struct wl_listener new_popup;
-	unsigned next_window;
-};
-
-struct window {
-	struct wlr_xdg_surface *surface;
-	struct wlr_scene_tree *tree;
-	struct wl_listener commit;
-	struct wl_listener role_destroy;
-	struct wl_listener tree_destroy;
-	struct wl_listener maximize;
-	struct wl_listener fullscreen;
-};
-
-static void handle_frame(struct wl_listener *listener, void *event) {
-	(void)event;
-	struct compositor *server = wl_container_of(listener, server, frame);
-	if (!wlr_scene_output_commit(server->scene_output, NULL)) {
-		fputs("tauway: Could not render the virtual output\n", stderr);
-		return;
+static bool fit_window(struct window *window) {
+	struct wlr_output_layout *layout = window->server->layout;
+	const struct wlr_box *geometry = &window->surface->geometry;
+	struct wlr_output *output = wlr_output_layout_output_at(layout,
+		window->tree->node.x + geometry->width / 2.0,
+		window->tree->node.y + geometry->height / 2.0);
+	if (output == NULL) {
+		output = wlr_output_layout_get_center_output(layout);
 	}
+	if (output == NULL) {
+		return false;
+	}
+	struct wlr_box box;
+	wlr_output_layout_get_box(layout, output, &box);
+	wlr_scene_node_set_position(&window->tree->node, box.x, box.y);
+	wlr_xdg_toplevel_set_size(window->toplevel, box.width, box.height);
+	return true;
+}
 
-	struct timespec now;
-	if (clock_gettime(CLOCK_MONOTONIC, &now) == 0) {
-		wlr_scene_output_send_frame_done(server->scene_output, &now);
+void update_window_sizes(struct compositor *server) {
+	struct window *window;
+	wl_list_for_each(window, &server->windows, mapped) {
+		if (window->mode != WINDOW_NORMAL) {
+			fit_window(window);
+		}
 	}
 }
 
-static bool setup_output(struct compositor *server) {
-	/* Create the output before starting the backend or accepting clients. */
-	struct wlr_output *output =
-		wlr_headless_add_output(server->backend, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-	if (output == NULL ||
-			!wlr_output_init_render(output, server->allocator, server->renderer)) {
-		return false;
+static void set_window_mode(struct window *window, enum window_mode mode) {
+	if (!window->surface->initialized) {
+		return;
 	}
+	enum window_mode previous = window->mode;
+	if (previous == WINDOW_NORMAL && mode != WINDOW_NORMAL) {
+		window->restore = window->surface->geometry;
+		window->restore.x = window->tree->node.x;
+		window->restore.y = window->tree->node.y;
+	}
+	if (mode != WINDOW_NORMAL && !fit_window(window)) {
+		wlr_xdg_surface_schedule_configure(window->surface);
+		return;
+	}
+	cancel_window_grab(window);
+	window->mode = mode;
+	wlr_xdg_toplevel_set_maximized(window->toplevel, mode == WINDOW_MAXIMIZED);
+	wlr_xdg_toplevel_set_fullscreen(window->toplevel, mode == WINDOW_FULLSCREEN);
+	if (mode == WINDOW_NORMAL && previous != WINDOW_NORMAL) {
+		struct wlr_box box = window->restore;
+		wlr_scene_node_set_position(&window->tree->node, box.x, box.y);
+		wlr_xdg_toplevel_set_size(window->toplevel, box.width, box.height);
+	}
+}
 
-	struct wlr_output_state state;
-	wlr_output_state_init(&state);
-	wlr_output_state_set_enabled(&state, true);
-	bool enabled = wlr_output_commit_state(output, &state);
-	wlr_output_state_finish(&state);
-	if (!enabled || wlr_output_layout_add_auto(server->layout, output) == NULL) {
-		return false;
-	}
+void toggle_maximized(struct window *window) {
+	set_window_mode(window, window->mode == WINDOW_MAXIMIZED ? WINDOW_NORMAL : WINDOW_MAXIMIZED);
+}
 
-	/* The fixed virtual output and scene both use origin (0, 0). */
-	server->scene_output = wlr_scene_output_create(server->scene, output);
-	if (server->scene_output == NULL) {
-		return false;
+static void handle_map(struct wl_listener *listener, void *event) {
+	(void)event;
+	struct window *window = wl_container_of(listener, window, map);
+	wl_list_insert(&window->server->windows, &window->mapped);
+	focus_window(window->server, window);
+}
+
+static void handle_unmap(struct wl_listener *listener, void *event) {
+	(void)event;
+	struct window *window = wl_container_of(listener, window, unmap);
+	struct compositor *server = window->server;
+	cancel_window_grab(window);
+	wl_list_remove(&window->mapped);
+	wl_list_init(&window->mapped);
+	if (server->focused == window) {
+		struct window *next = wl_list_empty(&server->windows) ? NULL :
+			wl_container_of(server->windows.next, next, mapped);
+		focus_window(server, next);
 	}
-	server->frame.notify = handle_frame;
-	wl_signal_add(&output->events.frame, &server->frame);
-	return true;
 }
 
 static void handle_window_commit(struct wl_listener *listener, void *event) {
@@ -94,24 +109,37 @@ static void handle_window_commit(struct wl_listener *listener, void *event) {
 	struct window *window = wl_container_of(listener, window, commit);
 	if (window->surface->initial_commit) {
 		wlr_xdg_surface_schedule_configure(window->surface);
+		if (window->toplevel != NULL && window->toplevel->requested.fullscreen) {
+			set_window_mode(window, WINDOW_FULLSCREEN);
+		} else if (window->toplevel != NULL && window->toplevel->requested.maximized) {
+			set_window_mode(window, WINDOW_MAXIMIZED);
+		}
 	}
 }
 
 static void handle_maximize(struct wl_listener *listener, void *event) {
 	(void)event;
 	struct window *window = wl_container_of(listener, window, maximize);
-	/* A configure acknowledges the request with the current window state. */
-	if (window->surface->initialized) {
-		wlr_xdg_surface_schedule_configure(window->surface);
-	}
+	set_window_mode(window, window->toplevel->requested.maximized ? WINDOW_MAXIMIZED : WINDOW_NORMAL);
 }
 
 static void handle_fullscreen(struct wl_listener *listener, void *event) {
 	(void)event;
 	struct window *window = wl_container_of(listener, window, fullscreen);
-	if (window->surface->initialized) {
-		wlr_xdg_surface_schedule_configure(window->surface);
-	}
+	enum window_mode mode = window->toplevel->requested.maximized ? WINDOW_MAXIMIZED : WINDOW_NORMAL;
+	set_window_mode(window, window->toplevel->requested.fullscreen ? WINDOW_FULLSCREEN : mode);
+}
+
+static void handle_move(struct wl_listener *listener, void *event) {
+	struct window *window = wl_container_of(listener, window, move);
+	const struct wlr_xdg_toplevel_move_event *request = event;
+	begin_window_grab(window, request->seat, request->serial, 0);
+}
+
+static void handle_resize(struct wl_listener *listener, void *event) {
+	struct window *window = wl_container_of(listener, window, resize);
+	const struct wlr_xdg_toplevel_resize_event *request = event;
+	begin_window_grab(window, request->seat, request->serial, request->edges);
 }
 
 static void handle_window_tree_destroy(struct wl_listener *listener, void *event) {
@@ -123,6 +151,10 @@ static void handle_window_tree_destroy(struct wl_listener *listener, void *event
 	wl_list_remove(&window->tree_destroy.link);
 	wl_list_remove(&window->maximize.link);
 	wl_list_remove(&window->fullscreen.link);
+	wl_list_remove(&window->map.link);
+	wl_list_remove(&window->unmap.link);
+	wl_list_remove(&window->move.link);
+	wl_list_remove(&window->resize.link);
 	free(window);
 }
 
@@ -157,6 +189,11 @@ static struct window *add_window(struct wlr_xdg_surface *surface,
 	wl_signal_add(role_destroy, &window->role_destroy);
 	wl_list_init(&window->maximize.link);
 	wl_list_init(&window->fullscreen.link);
+	wl_list_init(&window->map.link);
+	wl_list_init(&window->unmap.link);
+	wl_list_init(&window->move.link);
+	wl_list_init(&window->resize.link);
+	wl_list_init(&window->mapped);
 	return window;
 }
 
@@ -170,7 +207,18 @@ static void handle_toplevel(struct wl_listener *listener, void *event) {
 	}
 
 	int offset = 24 + 24 * (int)(server->next_window++ % 8);
+	window->server = server;
+	window->toplevel = toplevel;
+	window->tree->node.data = window;
 	wlr_scene_node_set_position(&window->tree->node, offset, offset);
+	window->map.notify = handle_map;
+	wl_signal_add(&toplevel->base->surface->events.map, &window->map);
+	window->unmap.notify = handle_unmap;
+	wl_signal_add(&toplevel->base->surface->events.unmap, &window->unmap);
+	window->move.notify = handle_move;
+	wl_signal_add(&toplevel->events.request_move, &window->move);
+	window->resize.notify = handle_resize;
+	wl_signal_add(&toplevel->events.request_resize, &window->resize);
 	window->maximize.notify = handle_maximize;
 	wl_signal_add(&toplevel->events.request_maximize, &window->maximize);
 	window->fullscreen.notify = handle_fullscreen;
@@ -197,14 +245,38 @@ static int stop_display(int signal_number, void *data) {
 	return 0;
 }
 
-static int run_headless(void) {
-	struct compositor server = {0};
+static struct wlr_backend *open_backend(struct wl_event_loop *loop, enum backend_mode mode) {
+	if (mode == HEADLESS) {
+		return wlr_headless_backend_create(loop);
+	}
+	const char *backend = "drm,libinput";
+	if (mode == NESTED) {
+		if (getenv("WAYLAND_DISPLAY") != NULL || getenv("WAYLAND_SOCKET") != NULL) {
+			backend = "wayland";
+		} else if (getenv("DISPLAY") != NULL) {
+			backend = "x11";
+		} else {
+			fputs("tauway: Nested mode needs WAYLAND_DISPLAY or DISPLAY\n", stderr);
+			return NULL;
+		}
+	}
+	if (setenv("WLR_BACKENDS", backend, 1) != 0) {
+		perror("tauway: WLR_BACKENDS");
+		return NULL;
+	}
+	return wlr_backend_autocreate(loop, NULL);
+}
+
+static int run_compositor(enum backend_mode mode) {
+	struct compositor server = { .exit_on_last_output = mode == NESTED };
 	struct wl_event_source *interrupt = NULL;
 	struct wl_event_source *terminate = NULL;
 	int status = EXIT_FAILURE;
 
 	wl_list_init(&server.new_toplevel.link);
 	wl_list_init(&server.new_popup.link);
+	wl_list_init(&server.new_output.link);
+	wl_list_init(&server.windows);
 
 	wlr_log_init(WLR_INFO, NULL);
 	server.display = wl_display_create();
@@ -214,13 +286,17 @@ static int run_headless(void) {
 	}
 
 	struct wl_event_loop *loop = wl_display_get_event_loop(server.display);
-	server.backend = wlr_headless_backend_create(loop);
-	server.renderer = wlr_pixman_renderer_create();
-	if (server.backend == NULL || server.renderer == NULL) {
-		fputs("tauway: Could not initialize headless rendering\n", stderr);
+	server.backend = open_backend(loop, mode);
+	if (server.backend == NULL) {
+		fputs("tauway: Could not open the selected backend\n", stderr);
 		goto cleanup;
 	}
-
+	server.renderer = mode == HEADLESS ? wlr_pixman_renderer_create() :
+		wlr_renderer_autocreate(server.backend);
+	if (server.renderer == NULL) {
+		fputs("tauway: Could not initialize the renderer\n", stderr);
+		goto cleanup;
+	}
 	server.allocator = wlr_allocator_autocreate(server.backend, server.renderer);
 	server.layout = wlr_output_layout_create(server.display);
 	server.scene = wlr_scene_create();
@@ -228,10 +304,17 @@ static int run_headless(void) {
 	if (server.allocator == NULL || server.layout == NULL || server.scene == NULL ||
 			shell == NULL || !wlr_renderer_init_wl_display(server.renderer, server.display) ||
 			wlr_compositor_create(server.display, 5, server.renderer) == NULL ||
+			wlr_viewporter_create(server.display) == NULL ||
 			wlr_subcompositor_create(server.display) == NULL) {
 		fputs("tauway: Could not initialize Wayland compositor services\n", stderr);
 		goto cleanup;
 	}
+	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.layout);
+	if (server.scene_layout == NULL || !setup_input(&server)) {
+		fputs("tauway: Could not initialize output layout or input\n", stderr);
+		goto cleanup;
+	}
+	setup_outputs(&server);
 
 	server.new_toplevel.notify = handle_toplevel;
 	wl_signal_add(&shell->events.new_toplevel, &server.new_toplevel);
@@ -244,9 +327,9 @@ static int run_headless(void) {
 		goto cleanup;
 	}
 
-	if (!setup_output(&server) || !wlr_backend_start(server.backend)) {
-		fprintf(stderr, "tauway: Could not start the %dx%d virtual output\n",
-			OUTPUT_WIDTH, OUTPUT_HEIGHT);
+	if ((mode == HEADLESS && wlr_headless_add_output(server.backend, OUTPUT_WIDTH, OUTPUT_HEIGHT) == NULL) ||
+			!wlr_backend_start(server.backend) || server.outputs == 0) {
+		fputs("tauway: Could not start a usable output\n", stderr);
 		goto cleanup;
 	}
 
@@ -266,23 +349,22 @@ cleanup:
 	wl_display_destroy_clients(server.display);
 	wl_list_remove(&server.new_toplevel.link);
 	wl_list_remove(&server.new_popup.link);
+	wl_list_remove(&server.new_output.link);
 	if (interrupt != NULL) {
 		wl_event_source_remove(interrupt);
 	}
 	if (terminate != NULL) {
 		wl_event_source_remove(terminate);
 	}
-	if (server.scene_output != NULL) {
-		wl_list_remove(&server.frame.link);
+	finish_input(&server);
+	if (server.backend != NULL) {
+		wlr_backend_destroy(server.backend);
 	}
 	if (server.scene != NULL) {
 		wlr_scene_node_destroy(&server.scene->tree.node);
 	}
 	if (server.layout != NULL) {
 		wlr_output_layout_destroy(server.layout);
-	}
-	if (server.backend != NULL) {
-		wlr_backend_destroy(server.backend);
 	}
 	if (server.allocator != NULL) {
 		wlr_allocator_destroy(server.allocator);
@@ -295,7 +377,7 @@ cleanup:
 }
 
 int main(int argc, char **argv) {
-	const char *usage = "Usage: tauway --headless | --version | --help\n";
+	const char *usage = "Usage: tauway --headless | --nested | --drm | --version | --help\n";
 	if (argc == 2 && strcmp(argv[1], "--help") == 0) {
 		fputs(usage, stdout);
 		return EXIT_SUCCESS;
@@ -305,7 +387,13 @@ int main(int argc, char **argv) {
 		return EXIT_SUCCESS;
 	}
 	if (argc == 2 && strcmp(argv[1], "--headless") == 0) {
-		return run_headless();
+		return run_compositor(HEADLESS);
+	}
+	if (argc == 2 && strcmp(argv[1], "--nested") == 0) {
+		return run_compositor(NESTED);
+	}
+	if (argc == 2 && strcmp(argv[1], "--drm") == 0) {
+		return run_compositor(DRM);
 	}
 
 	fputs(usage, stderr);

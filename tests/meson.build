@@ -25,3 +25,22 @@ test(
   args: [files('headless.sh'), tauway, smoke_client, meson.project_version()],
   timeout: 20,
 )
+
+test(
+  'tauway nested Wayland frame',
+  find_program('sh'),
+  args: [files('nested.sh'), 'wayland', tauway, files('headless.sh'), tauway, smoke_client,
+    meson.project_version()],
+  timeout: 30,
+)
+
+xvfb = find_program('Xvfb', required: false)
+if xvfb.found()
+  test(
+    'tauway nested X11 frame',
+    find_program('sh'),
+    args: [files('nested.sh'), 'x11', xvfb.full_path(), files('headless.sh'), tauway, smoke_client,
+      meson.project_version()],
+    timeout: 30,
+  )
+endif

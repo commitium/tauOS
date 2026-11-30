@@ -6,7 +6,7 @@ tauOS is an independent desktop operating system in initial development. It targ
 
 ## Amsterdam development
 
-This checkout builds **tauOS 28.0-dev.1** and **tauWay 28.0-dev.1**. The development image boots to a console and includes FreeBSD `pkg`, GNU Bash, GNU coreutils, and tauWay. The compositor runs a 1280×720 virtual output with Pixman software rendering. Native Wayland clients can create xdg-shell windows and submit shared-memory frames.
+This checkout targets **tauOS 28.0-dev.2** and **tauWay 28.0-dev.2**. The verified `28.0-dev.1` image boots to a console. Work on the graphical session is in progress. tauWay supports a headless software output, nested Wayland and X11 output, and a DRM/KMS development path.
 
 | Amsterdam milestone | Scope |
 | --- | --- |
@@ -22,7 +22,7 @@ This checkout builds **tauOS 28.0-dev.1** and **tauWay 28.0-dev.1**. The develop
 Install the build dependencies as an administrator. The build, tests, and compositor run under a regular account.
 
 ```sh
-pkg install meson pkgconf wlroots020 wayland wayland-protocols pixman
+pkg install meson pkgconf wlroots020 wayland wayland-protocols pixman libxkbcommon
 ```
 
 From the checkout, run the following as a regular user.
@@ -34,14 +34,14 @@ meson test -C build --print-errorlogs
 ./build/tauway --version
 ```
 
-The integration test opens a private compositor socket, renders a window and popup from each of two successive client connections, checks their frame callbacks, and verifies that SIGTERM removes the socket.
+The integration suite covers headless and nested Wayland output. It renders a window and popup from successive client connections, checks maximize and restore, and verifies that SIGTERM removes the socket. With the FreeBSD `xorg-vfbserver` package installed before Meson setup, the suite also checks nested X11 output using software rendering.
 
 ### Assemble the amd64 development image
 
-On FreeBSD amd64, download `base.txz` and `kernel.txz` from the FreeBSD 15.1-RELEASE amd64 distribution directory. The image builder verifies both archives against the checked-in SHA-256 hashes. Build and test tauWay using the steps above. Then run the image assembler as root, with the output directory on a filesystem that has at least 16 GiB free for the staging tree and disk files. [FreeBSD distribution archives](https://download.freebsd.org/releases/amd64/15.1-RELEASE/)
+On FreeBSD amd64, download `base.txz` and `kernel.txz` from the FreeBSD 15.1-RELEASE amd64 distribution directory. The image builder verifies both archives against the checked-in SHA-256 hashes. Build and test tauWay using the steps above. Then run the image assembler as root, with at least 20 GiB free for the staging tree and disk files. [FreeBSD distribution archives](https://download.freebsd.org/releases/amd64/15.1-RELEASE/)
 
 ```sh
-sh image/build.sh build build/tauOS-28.0-dev.1-amd64.vhd /path/to/distfiles
+sh image/build.sh build build/tauOS-28.0-dev.2-amd64.vhd /path/to/distfiles
 ```
 
 Attach a copy of the VHD to a new amd64 VM as a SATA disk. The image has boot loaders for BIOS and UEFI. The VGA console signs in as the unprivileged `tau` user, remote SSH is disabled, and the root password is locked. A VM operator can use FreeBSD's single-user boot mode for administrative setup.
@@ -52,7 +52,18 @@ tauway --version
 pkg info tauway
 ```
 
-The FreeBSD package uses the version `28.0.a1` so `pkg` sorts the development milestones before beta. The binary, image, and package's `tauos_release` annotation use `28.0-dev.1`. [Development image architecture](docs/architecture.md#development-image)
+The FreeBSD package uses the version `28.0.a2` so `pkg` sorts the development milestones before beta. The binary, image, and package's `tauos_release` annotation use `28.0-dev.2`. [Development image architecture](docs/architecture.md#development-image)
+
+### Start a graphical development session
+
+From the unprivileged console in a UEFI VM, run `tau-session --vm`. This starts a local X11 framebuffer host and uses Pixman to draw the tauWay output. From an existing Wayland or X11 session, run `tau-session --nested`. Both open the foot terminal. Run `tau-firefox` from foot to open Firefox as a native Wayland client.
+
+- Alt+Tab cycles through windows.
+- Alt+F10 toggles maximization.
+- Alt+F4 closes the focused window.
+- Alt+Escape exits tauWay and returns to the parent session.
+
+Use window controls supplied by the client to move and resize windows. See the hardware and Firefox validation notes for the dev.2 release checks. [Graphical development and validation](docs/architecture.md#graphical-development-and-validation)
 
 ### Run a manual headless session
 

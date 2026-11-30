@@ -6,13 +6,32 @@ Use upstream FreeBSD on amd64. The development baseline is FreeBSD 15.1. Its sch
 
 ## Development image
 
-The first image assembles upstream FreeBSD base and kernel release archives into a fresh UFS root. The build installs FreeBSD Ports packages for GNU Bash, GNU coreutils, and the compositor's runtime dependencies. GNU tools keep their packaged command names, including `gls`. The build packages tauWay with its headless check and adds it using `pkg`. BIOS and UEFI loaders share a GPT disk. The image targets a local VM console and has no installer.
+The image assembles upstream FreeBSD base and kernel release archives into a fresh UFS root. The build installs FreeBSD packages for GNU Bash, GNU coreutils, Firefox, foot, and the compositor's runtime dependencies. GNU tools keep their packaged names, including `gls`. The image enables DHCP and D-Bus and ships CA certificates and DejaVu fonts. BIOS and UEFI loaders share a GPT disk. The image targets a local VM console and has no installer.
 
 ## Wayland compositor
 
-tauWay uses the wlroots 0.20 library. Its FreeBSD port supports software rendering and can build DRM/KMS and libinput backends with FreeBSD dependencies. The prototype uses Pixman with one fixed virtual output. A nested compositor with input and focus is the next desktop milestone. Direct hardware testing needs a FreeBSD graphics driver, seat management, and an exercise of console switching and session teardown. [FreeBSD wlroots port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/wlroots020/Makefile) · [FreeBSD Wayland handbook](https://docs.freebsd.org/en/books/handbook/wayland/)
+tauWay uses wlroots 0.20 for headless, nested Wayland, nested X11, and DRM/KMS output. The headless mode uses a fixed virtual output and Pixman. The nested modes use the parent session for input and presentation. The DRM mode uses libinput and needs a kernel driver and an active seat. Pointer and keyboard focus follow mapped windows on a single seat, and clipboard and primary selection use the Wayland seat protocols. Clipboard ownership is scoped to the tauWay session. [FreeBSD wlroots port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/wlroots020/Makefile) · [FreeBSD Wayland handbook](https://docs.freebsd.org/en/books/handbook/wayland/)
 
-Keep window policy in tauWay and run desktop interfaces as Wayland clients. Desktop integration will need keyboard and pointer focus, window management, launchers, workspaces, panels, notifications, settings, an output management protocol, and clipboard handling. Evaluate XWayland after native Wayland input and window lifecycles work reliably.
+Keep window policy in tauWay and run desktop interfaces as Wayland clients. Future milestones cover launchers, workspaces, panels, notifications, settings, output management, and XWayland compatibility.
+
+## Graphical development and validation
+
+### Dell Latitude 5400
+
+Confirm the Intel UHD 620 PCI device with `pciconf -lv`. On a FreeBSD test system, install the `drm-kmod` and firmware packages matched to the running kernel, enable `i915kms` and `seatd`, and add the local test user to the `video` group. After a fresh login on the active virtual terminal, start `tau-session --drm`. Check the internal panel, keyboard, pointer, touchpad scrolling, VT switching, and exit to the console. Keep this configuration opt-in so the VM image can use software rendering. [FreeBSD Intel graphics setup](https://docs.freebsd.org/en/books/handbook/x11/#x-graphic-card-drivers-intel) · [FreeBSD Wayland seat setup](https://docs.freebsd.org/en/books/handbook/wayland/)
+
+For a future live USB trial, validate a removable-media image in a UEFI VM before using it on the laptop. The live root and any scratch writes must stay on the removable media or in memory. Confirm that internal disks are unmounted throughout the test. Physical DRM and live USB boot remain validation gates.
+
+### Firefox acceptance
+
+The session runs the FreeBSD Firefox package as the logged-in user. The default desktop entry and HTTP and HTTPS associations invoke `tau-firefox`, which selects the Wayland GTK backend and keeps Firefox's normal security settings.
+
+1. Confirm that `about:support` reports Wayland for Window Protocol and that a public trusted HTTPS page renders without certificate errors.
+2. Verify regular typing, pointer clicks, and scrolling on a long page. Copy text between Firefox and foot in both directions.
+3. Download a known small file, check its saved contents, and open an HTTPS link through the default desktop association.
+4. Repeat window move, resize, maximize, close, focus changes, and session exit with Firefox and foot active.
+
+In the FreeBSD 15.1 amd64 validation guest, Firefox 161 launched alongside foot inside tauWay's nested Pixman session. `about:support` reported Wayland. The checks exercised public HTTPS rendering, keyboard input, pointer scrolling, clipboard transfer in both directions with separate Wayland clients, download byte verification, and the compositor's close request. From the UEFI guest console, `tau-session --vm` opened foot and `xdg-open` loaded an HTTPS page in the configured Firefox launcher. The Dell graphics and touchpad checks still need the laptop.
 
 ## Desktop toolkit evaluation
 

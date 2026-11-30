@@ -5,6 +5,7 @@ set -eu
 compositor=$1
 client=$2
 version=$3
+mode=${4:---headless}
 runtime=$(mktemp -d "${TMPDIR:-/tmp}/tauway-test.XXXXXXXX")
 pid=
 cleanup() {
@@ -22,7 +23,7 @@ cleanup() {
 trap cleanup EXIT
 
 unset WAYLAND_SOCKET
-export XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY=wayland-0
+export XDG_RUNTIME_DIR="$runtime"
 if [ "$("$compositor" --version)" != "tauWay $version" ]; then
     echo "tauway --version did not report the project version" >&2
     exit 1
@@ -31,13 +32,15 @@ if "$compositor" --unknown >"$runtime/ready" 2>"$runtime/server.log"; then
     echo "tauway accepted an unknown option" >&2
     exit 1
 fi
-if env -u XDG_RUNTIME_DIR "$compositor" --headless >"$runtime/ready" 2>"$runtime/server.log"; then
+if [ "$mode" = --headless ] &&
+    env -u XDG_RUNTIME_DIR "$compositor" --headless >"$runtime/ready" 2>"$runtime/server.log"; then
     echo "tauway started without XDG_RUNTIME_DIR" >&2
     exit 1
 fi
 
-"$compositor" --headless >"$runtime/ready" 2>"$runtime/server.log" &
+"$compositor" "$mode" >"$runtime/ready" 2>"$runtime/server.log" &
 pid=$!
+export WAYLAND_DISPLAY=wayland-0
 attempt=0
 until grep -qx "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" "$runtime/ready"; do
     if ! kill -0 "$pid" 2>/dev/null || [ "$attempt" -ge 5 ]; then

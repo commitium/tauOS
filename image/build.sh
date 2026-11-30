@@ -64,7 +64,8 @@ printf 'Installing runtime packages\n'
 mount -t devfs devfs "$root/dev"
 mounted=yes
 pkg -r "$root" -o PKG_CACHEDIR=/var/cache/pkg install -y -r FreeBSD-ports \
-    pkg bash coreutils wlroots020
+    pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus \
+    xdg-utils xorg-server xinit xf86-video-scfb xf86-input-libinput
 
 printf 'Packaging tauWay %s\n' "$version"
 package_root="$work/tauway"
@@ -74,11 +75,18 @@ install -m 0555 "$build/tauway" "$package_root/usr/local/bin/tauway"
 install -m 0555 "$build/tauway-check" "$package_root/usr/local/bin/tauway-check"
 install -m 0444 "$image_dir/../tests/headless.sh" "$package_root/usr/local/libexec/tauway/headless.sh"
 install -m 0555 "$build/tests/headless-client" "$package_root/usr/local/libexec/tauway/headless-client"
+install -m 0555 "$image_dir/tau-session.sh" "$package_root/usr/local/bin/tau-session"
+install -m 0555 "$image_dir/tau-firefox.sh" "$package_root/usr/local/bin/tau-firefox"
+install -d -m 0755 "$package_root/usr/local/share/applications"
+install -m 0444 "$image_dir/tau-firefox.desktop" "$package_root/usr/local/share/applications/"
 cat > "$work/plist" <<'EOF'
 bin/tauway
 bin/tauway-check
+bin/tau-session
+bin/tau-firefox
 libexec/tauway/headless.sh
 libexec/tauway/headless-client
+share/applications/tau-firefox.desktop
 EOF
 {
     cat <<EOF
@@ -86,7 +94,7 @@ name: tauway
 version: "$pkg_version"
 origin: x11-wm/tauway
 comment: tauOS Wayland compositor
-desc: Headless Wayland compositor and frame check for tauOS.
+desc: Wayland compositor, session launcher, and frame check for tauOS.
 www: "https://github.com/commitium/tauOS"
 maintainer: "https://github.com/commitium/tauOS/issues"
 prefix: /usr/local
@@ -95,7 +103,7 @@ licenses: ["GPLv3"]
 annotations: { tauos_release: "$version" }
 deps: {
 EOF
-    for package in wlroots020 wayland pixman; do
+    for package in wlroots020 wayland pixman libxkbcommon dbus foot firefox; do
         entry=$(pkg -r "$root" query '%o %v' "$package")
         [ -n "$entry" ] || die "Missing installed dependency: $package"
         printf '  %s: { origin: "%s", version: "%s" },\n' \
@@ -118,20 +126,25 @@ cat > "$root/etc/rc.conf" <<'EOF'
 hostname="tauos"
 ifconfig_DEFAULT="DHCP"
 sshd_enable="NO"
+dbus_enable="YES"
 EOF
+install -d -m 0755 "$root/etc/xdg"
+install -m 0644 "$image_dir/mimeapps.list" "$root/etc/xdg/mimeapps.list"
+install -d -m 0755 "$root/usr/local/etc/X11/xorg.conf.d"
+install -m 0644 "$image_dir/scfb.conf" "$root/usr/local/etc/X11/xorg.conf.d/50-tau-vm.conf"
 pw -R "$root" useradd tau -m -s /bin/sh -w no
 pw -R "$root" lock root
 # Offer a local, unprivileged console for the development VM.
 printf '\ntauos-console:al=tau:tc=Pc:\n' >> "$root/etc/gettytab"
 sed -i '' '/^ttyv0[[:space:]]/s/getty Pc/getty tauos-console/' "$root/etc/ttys"
 sed -n 's/^PRETTY_NAME="\(.*\)"$/\1/p' "$build/tauos-os-release" > "$root/etc/motd.template"
-printf '\nRun tauway-check to render a Wayland frame.\n' >> "$root/etc/motd.template"
+printf '\nRun tau-session --vm from a UEFI VM console. Run tauway-check for a headless test.\n' >> "$root/etc/motd.template"
 
 printf 'Creating the virtual disk\n'
 mkdir -p "$work/esp/EFI/BOOT"
 install -m 0644 "$root/boot/loader.efi" "$work/esp/EFI/BOOT/BOOTX64.EFI"
 makefs -t msdos -o fat_type=16 -s 32m "$work/efi.fs" "$work/esp"
-makefs -t ffs -B little -D -o version=2 -o softupdates=1 -s 6g "$work/root.fs" "$root"
+makefs -t ffs -B little -D -o version=2 -o softupdates=1 -s 8g "$work/root.fs" "$root"
 mkimg -s gpt -f vhd -b "$root/boot/pmbr" \
     -p "freebsd-boot:=$root/boot/gptboot" -p "efi:=$work/efi.fs" \
     -p "freebsd-ufs/tauos-root:=$work/root.fs" -o "$work/tauos.vhd"

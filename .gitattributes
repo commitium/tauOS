@@ -1,3 +1,6 @@
 *.sh text eol=lf
 image/*.in text eol=lf
 image/*.sha256 text eol=lf
+image/*.conf text eol=lf
+image/*.desktop text eol=lf
+image/*.list text eol=lf
