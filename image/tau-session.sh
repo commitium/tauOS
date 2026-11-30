@@ -13,6 +13,7 @@ case "$1" in
     --vm)
         [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}${WAYLAND_SOCKET:-}" ] ||
             die 'Use --nested from an existing graphical session'
+        command -v xauth >/dev/null || die 'The VM framebuffer session needs xauth'
         export WLR_RENDERER=pixman
         exec startx /usr/local/bin/tau-session --nested -- -nolisten tcp
         ;;

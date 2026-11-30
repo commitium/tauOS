@@ -63,7 +63,7 @@ From the unprivileged console in a UEFI VM, run `tau-session --vm`. This starts 
 - Alt+F4 closes the focused window.
 - Alt+Escape exits tauWay and returns to the parent session.
 
-Use window controls supplied by the client to move and resize windows. See the hardware and Firefox validation notes for the dev.2 release checks. [Graphical development and validation](docs/architecture.md#graphical-development-and-validation)
+Use client window controls to move and resize windows. Run `foot -o csd.border-width=6` to open a terminal with a visible resize border. See the hardware and Firefox validation notes for the dev.2 release checks. [Graphical development and validation](docs/architecture.md#graphical-development-and-validation)
 
 ### Run a manual headless session
 

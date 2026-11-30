@@ -20,7 +20,7 @@ Keep window policy in tauWay and run desktop interfaces as Wayland clients. Futu
 
 Confirm the Intel UHD 620 PCI device with `pciconf -lv`. On a FreeBSD test system, install the `drm-kmod` and firmware packages matched to the running kernel, enable `i915kms` and `seatd`, and add the local test user to the `video` group. After a fresh login on the active virtual terminal, start `tau-session --drm`. Check the internal panel, keyboard, pointer, touchpad scrolling, VT switching, and exit to the console. Keep this configuration opt-in so the VM image can use software rendering. [FreeBSD Intel graphics setup](https://docs.freebsd.org/en/books/handbook/x11/#x-graphic-card-drivers-intel) · [FreeBSD Wayland seat setup](https://docs.freebsd.org/en/books/handbook/wayland/)
 
-For a future live USB trial, validate a removable-media image in a UEFI VM before using it on the laptop. The live root and any scratch writes must stay on the removable media or in memory. Confirm that internal disks are unmounted throughout the test. Physical DRM and live USB boot remain validation gates.
+For a future live USB trial, validate a removable-media image in a UEFI VM before using it on the laptop. Give the live root a distinct GPT label, mount it read-only, and use memory for scratch writes. Confirm that internal disks are unmounted throughout the test. Physical DRM and live USB boot remain validation gates.
 
 ### Firefox acceptance
 
@@ -31,7 +31,9 @@ The session runs the FreeBSD Firefox package as the logged-in user. The default 
 3. Download a known small file, check its saved contents, and open an HTTPS link through the default desktop association.
 4. Repeat window move, resize, maximize, close, focus changes, and session exit with Firefox and foot active.
 
-In the FreeBSD 15.1 amd64 validation guest, Firefox 161 launched alongside foot inside tauWay's nested Pixman session. `about:support` reported Wayland. The checks exercised public HTTPS rendering, keyboard input, pointer scrolling, clipboard transfer in both directions with separate Wayland clients, download byte verification, and the compositor's close request. From the UEFI guest console, `tau-session --vm` opened foot and `xdg-open` loaded an HTTPS page in the configured Firefox launcher. The Dell graphics and touchpad checks still need the laptop.
+In the FreeBSD 15.1 amd64 validation guest, Firefox 161 launched alongside foot inside tauWay's nested Pixman session. `about:support` reported Wayland. The checks exercised public HTTPS rendering, keyboard input, pointer scrolling, clipboard transfer in both directions with separate Wayland clients, download byte verification, and the compositor's close request.
+
+From the UEFI guest console, `tau-session --vm` opened foot and `xdg-open` loaded an HTTPS page in the configured Firefox launcher. Window switching, dragging, resizing through a client border, and exit to the console worked in the VM. The X11 framebuffer host required its session cookie. The Dell graphics and touchpad checks still need the laptop.
 
 ## Desktop toolkit evaluation
 

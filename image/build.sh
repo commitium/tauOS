@@ -65,7 +65,7 @@ mount -t devfs devfs "$root/dev"
 mounted=yes
 pkg -r "$root" -o PKG_CACHEDIR=/var/cache/pkg install -y -r FreeBSD-ports \
     pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus \
-    xdg-utils xorg-server xinit xf86-video-scfb xf86-input-libinput
+    xdg-utils xorg-server xinit xauth xf86-video-scfb xf86-input-libinput
 
 printf 'Packaging tauWay %s\n' "$version"
 package_root="$work/tauway"
