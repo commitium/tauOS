@@ -113,6 +113,9 @@ EOF
 } > "$work/+MANIFEST"
 pkg create -m "$work" -r "$package_root" -p "$work/plist" -o "$work"
 pkg -r "$root" add "$work/tauway-$pkg_version.pkg"
+
+printf 'Generating desktop caches\n'
+chroot "$root" /bin/sh -s < "$image_dir/desktop-caches.sh"
 umount "$root/dev"
 mounted=no
 

@@ -35,6 +35,8 @@ In the FreeBSD 15.1 amd64 validation guest, Firefox 161 launched alongside foot 
 
 From the UEFI guest console, `tau-session --vm` opened foot and `xdg-open` loaded an HTTPS page in the configured Firefox launcher. Window switching, dragging, resizing through a client border, and exit to the console worked in the VM. The X11 framebuffer host required its session cookie. The Dell graphics and touchpad checks still need the laptop.
 
+The image build generates the GdkPixbuf and MIME caches in the staged root and checks that GTK's fallback PNG can be decoded. This catches a failure that appeared only on the fresh disk image. After generating the caches on a clean copy, a fresh UEFI boot opened Firefox through `xdg-open` and rendered a trusted HTTPS page.
+
 ## Desktop toolkit evaluation
 
 Qt 6 with QML is a candidate for tauShell and tauKit. FreeBSD Ports provides Qt Declarative and Qt Wayland, including a Wayland client backend. Qt's upstream supported-platforms list excludes FreeBSD, so practical support depends on the ports and our own testing. Qt Quick would provide declarative layouts and reusable, custom-styled controls. A native prototype needs to verify software and hardware rendering, input methods, text scaling, accessibility, and the licenses of the specific Qt modules it uses. [FreeBSD Qt Declarative port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/qt6-declarative/Makefile) · [FreeBSD Qt Wayland port](https://cgit.freebsd.org/ports/tree/graphics/qt6-wayland/Makefile) · [Qt supported platforms](https://doc.qt.io/qt-6/supported-platforms.html)
