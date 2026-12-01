@@ -15,3 +15,9 @@ Foot’s title bar let me drag the terminal around the UEFI guest, but my first 
 Firefox had already passed the HTTPS, clipboard, and download checks in the validation guest. On the fresh VHD, it crashed trying to draw a window icon. The image had the PNG loader on disk, but GTK’s loader and MIME caches were missing. The image builder now generates those caches and tries to decode GTK’s fallback icon. I booted a corrected copy and watched Firefox load Example Domain through the default browser association. I’ve rarely been that glad to see such an ordinary webpage.
 
 I’m saving a spot here for the first time tauWay lights up the Latitude’s internal panel. So far Amsterdam has given me a terminal I can drag around a VM and a browser that can open a link. That feels like a good place to put down the pen.
+
+## December 1, 2026 — A door into the desktop
+
+The first thing I built for tauShell was a way to open an app. I gave it two desktop entries for the test, one visible and one with `NoDisplay=true`. The hidden entry sorts first by name, so pressing Enter is a small but useful test of whether the launcher respects what each app says about showing up in a menu.
+
+I also started `tap`. Typing `ffox` is the fun part. FreeBSD’s `pkg` still gets to do the serious part, including deciding what the operation needs and showing the transaction. The Latitude’s spot in this diary is still open.

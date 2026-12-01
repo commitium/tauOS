@@ -1,4 +1,6 @@
 wayland_client = dependency('wayland-client')
+test('tap package argument forwarding', find_program('sh'),
+  args: [files('tap.sh'), files('../tap/tap.sh')])
 xdg_shell_client = custom_target(
   'xdg-shell-client-header',
   input: xdg_shell_xml,
@@ -43,4 +45,15 @@ if xvfb.found()
       meson.project_version()],
     timeout: 30,
   )
+  xdotool = find_program('xdotool', required: false)
+  dbus = find_program('dbus-run-session', required: false)
+  if gtk.found() and xdotool.found() and dbus.found()
+    test(
+      'taushell launches a desktop entry on Wayland',
+      find_program('sh'),
+      args: [files('nested.sh'), 'x11', xvfb.full_path(), files('launcher.sh'), tauway, taushell,
+        xdotool.full_path(), dbus.full_path(), gtk.get_variable(pkgconfig: 'prefix') / 'share'],
+      timeout: 30,
+    )
+  endif
 endif

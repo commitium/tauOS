@@ -39,4 +39,13 @@ tauway = executable(
 
 test('tauway help', tauway, args: ['--help'])
 
+install_data('tap/tap.sh', install_dir: get_option('bindir'), rename: 'tap',
+  install_mode: 'r-xr-xr-x')
+
+gtk = dependency('gtk+-3.0', required: false)
+if gtk.found()
+  taushell = executable('taushell', 'taushell/launcher.c', dependencies: [gtk, dependency('gio-unix-2.0')],
+    install: true)
+endif
+
 subdir('tests')

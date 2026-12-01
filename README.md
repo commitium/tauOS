@@ -65,6 +65,20 @@ From the unprivileged console in a UEFI VM, run `tau-session --vm`. This starts 
 
 Use client window controls to move and resize windows. Run `foot -o csd.border-width=6` to open a terminal with a visible resize border. See the hardware and Firefox validation notes for the dev.2 release checks. [Graphical development and validation](docs/architecture.md#graphical-development-and-validation)
 
+### Try the dev.3 groundwork from source
+
+With the FreeBSD `gtk3` package installed, Meson builds the first tauShell launcher. From the repository checkout inside the unprivileged Wayland session, run `./build/taushell`. Select an installed application and press Enter to open it.
+
+Meson installs `tap` alongside `tauway`. Run package changes from an account authorized to use FreeBSD `pkg`.
+
+```sh
+tap -n ffox
+tap neovim
+tap -r neovim
+```
+
+Follow the verification status and outstanding shell work in [DEV3_PROGRESS.md](DEV3_PROGRESS.md).
+
 ### Run a manual headless session
 
 Start the compositor with a private runtime directory.

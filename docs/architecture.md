@@ -43,6 +43,8 @@ Qt 6 with QML is a candidate for tauShell and tauKit. FreeBSD Ports provides Qt 
 
 GTK 4 is another candidate. It has a Wayland backend, C APIs, and a FreeBSD port. Its widget and styling model would make it easier to share C tooling with tauWay, while Qt Quick offers a declarative model for a custom shell. Compare both on the same FreeBSD event, rendering, and accessibility checks before selecting a toolkit. [FreeBSD GTK 4 port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/gtk40/Makefile) · [GTK Wayland backend](https://docs.gtk.org/gtk4/wayland.html)
 
+The first tauShell launcher uses GTK 3 and GIO, which are already available in the VM. GIO handles desktop-entry discovery and launch. The launcher runs as a regular Wayland client during testing. Panel placement and window and workspace state will need compositor protocols as the shell grows. [Dev.3 progress](../DEV3_PROGRESS.md)
+
 ## First-party scope
 
 tauShell will own the desktop experience and tauKit will supply shared controls and appearance, including light and dark themes. The planned applications are tauFiles, tauSettings, tauStore, and tauTerminal. The planned system interfaces are tauLogin, tauUpdate, and tauInstall. Keep package and system privileges in the existing FreeBSD mechanisms until those interfaces have a defined authorization model.
