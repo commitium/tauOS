@@ -1,0 +1,17 @@
+# Col’s tauOS Diary
+
+## December 1, 2026 — Amsterdam so far
+
+### A very small first window
+
+My favorite early tauWay milestone was a little test window with a popup. Both sent frame callbacks on a headless FreeBSD guest. On the first run, both drew and then the compositor crashed on the way out. It turned out I’d left listeners on the xdg-shell object when it tried to shut down. Since then, I count a clean exit as part of seeing the first frame.
+
+### The terminal gets a border
+
+Foot’s title bar let me drag the terminal around the UEFI guest, but my first attempt to resize it went nowhere. Foot defaults to a zero-width border. With `foot -o csd.border-width=6`, I finally had an edge to grab. There’s something satisfying about dragging a few pixels and seeing a terminal redraw its grid. It made the system feel a little more like somewhere you could actually work.
+
+### Firefox and the missing icon
+
+Firefox had already passed the HTTPS, clipboard, and download checks in the validation guest. On the fresh VHD, it crashed trying to draw a window icon. The image had the PNG loader on disk, but GTK’s loader and MIME caches were missing. The image builder now generates those caches and tries to decode GTK’s fallback icon. I booted a corrected copy and watched Firefox load Example Domain through the default browser association. I’ve rarely been that glad to see such an ordinary webpage.
+
+I’m saving a spot here for the first time tauWay lights up the Latitude’s internal panel. So far Amsterdam has given me a terminal I can drag around a VM and a browser that can open a link. That feels like a good place to put down the pen.
