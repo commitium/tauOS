@@ -63,6 +63,14 @@ export WAYLAND_DISPLAY=wayland-0
 "$xdotool" windowfocus --sync "$output"
 "$xdotool" mousemove --window "$output" 45 "$((height - zone / 2))" click 1
 await_log 'xdg_surface#[0-9]+\.ack_configure\('
+"$xdotool" key alt+F2 Return
+sleep 1
+[ ! -f "$work/launched" ]
+"$xdotool" key alt+F1 alt+shift+F3
+"$xdotool" key alt+F1 Return
+sleep 1
+[ ! -f "$work/launched" ]
+"$xdotool" key alt+F3
 "$xdotool" key Return
 attempts=0
 until [ -f "$work/launched" ]; do

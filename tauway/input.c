@@ -94,8 +94,36 @@ void focus_window(struct compositor *server, struct window *window) {
 	enter_window(server->input, window);
 }
 
+void focus_workspace(struct compositor *server) {
+	struct window *window;
+	wl_list_for_each(window, &server->windows, mapped) {
+		if (window->workspace == server->workspace) {
+			focus_window(server, window);
+			return;
+		}
+	}
+	focus_window(server, NULL);
+}
+
 static bool handle_shortcut(struct input *input, xkb_keysym_t sym, uint32_t code) {
 	struct compositor *server = input->server;
+	if (sym >= XKB_KEY_F1 && sym <= XKB_KEY_F3) {
+		server->workspace = sym - XKB_KEY_F1;
+		if (server->focused != NULL) {
+			cancel_window_grab(server->focused);
+			if (wlr_keyboard_get_modifiers(&input->keys->keyboard) & WLR_MODIFIER_SHIFT) {
+				server->focused->workspace = server->workspace;
+			}
+		}
+		struct window *window;
+		wl_list_for_each(window, &server->windows, mapped) {
+			wlr_scene_node_set_enabled(&window->tree->node, window->workspace == server->workspace);
+		}
+		wlr_seat_pointer_notify_clear_focus(input->seat);
+		focus_workspace(server);
+		input->shortcut[code] = true;
+		return true;
+	}
 	if (sym == XKB_KEY_Escape) {
 		wl_display_terminate(server->display);
 		return true;
@@ -112,9 +140,14 @@ static bool handle_shortcut(struct input *input, xkb_keysym_t sym, uint32_t code
 		toggle_maximized(server->focused);
 		break;
 	case XKB_KEY_Tab:
-		if (server->windows.next != server->windows.prev) {
-			struct window *next = wl_container_of(server->windows.prev, next, mapped);
-			focus_window(server, next);
+		{
+			struct window *next;
+			wl_list_for_each_reverse(next, &server->windows, mapped) {
+				if (next->workspace == server->workspace) {
+					focus_window(server, next);
+					break;
+				}
+			}
 		}
 		break;
 	}

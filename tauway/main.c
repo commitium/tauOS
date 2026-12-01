@@ -96,6 +96,8 @@ void toggle_maximized(struct window *window) {
 static void handle_map(struct wl_listener *listener, void *event) {
 	(void)event;
 	struct window *window = wl_container_of(listener, window, map);
+	window->workspace = window->server->workspace;
+	wlr_scene_node_set_enabled(&window->tree->node, true);
 	wl_list_insert(&window->server->windows, &window->mapped);
 	focus_window(window->server, window);
 }
@@ -108,9 +110,7 @@ static void handle_unmap(struct wl_listener *listener, void *event) {
 	wl_list_remove(&window->mapped);
 	wl_list_init(&window->mapped);
 	if (server->focused == window) {
-		struct window *next = wl_list_empty(&server->windows) ? NULL :
-			wl_container_of(server->windows.next, next, mapped);
-		focus_window(server, next);
+		focus_workspace(server);
 	}
 }
 

@@ -27,3 +27,7 @@ I also started `tap`. Typing `ffox` is the fun part. FreeBSD’s `pkg` still get
 The first panel drew a clock and four buttons along the bottom of the nested desktop. My first automated click landed on the wallpaper. The nested window was 768 pixels tall, but the Xvfb desktop stopped at 720. I gave the test display enough room for the whole window. It now clicks through Applications and Log Out and checks that a maximized window leaves room for the panel.
 
 I also opened foot and Firefox from the panel itself. Seeing a real HTTPS page above the taskbar gave me a picture of the desktop we can build from here.
+
+### Moving the launcher
+
+The launcher now travels between workspaces. The regression test presses Enter on its old workspace and checks that nothing launches, then returns to its new workspace and opens the selected application.

@@ -29,7 +29,7 @@ struct compositor {
 	struct wl_list windows, layer_surfaces;
 	struct window *focused;
 	struct input *input;
-	unsigned next_window, outputs;
+	unsigned next_window, outputs, workspace;
 	bool exit_on_last_output;
 };
 
@@ -41,6 +41,7 @@ struct window {
 	struct wl_listener commit, role_destroy, tree_destroy;
 	struct wl_listener map, unmap, maximize, fullscreen, move, resize;
 	struct wl_list mapped;
+	unsigned workspace;
 	enum window_mode mode;
 	struct wlr_box restore;
 };
@@ -55,6 +56,7 @@ void add_popup(struct wlr_xdg_popup *popup, struct wlr_scene_tree *parent);
 bool setup_input(struct compositor *server);
 void finish_input(struct compositor *server);
 void focus_window(struct compositor *server, struct window *window);
+void focus_workspace(struct compositor *server);
 void begin_window_grab(struct window *window, struct wlr_seat_client *seat,
 	uint32_t serial, uint32_t edges);
 void cancel_window_grab(struct window *window);

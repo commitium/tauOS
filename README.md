@@ -59,6 +59,7 @@ The FreeBSD package uses the version `28.0.a2` so `pkg` sorts the development mi
 From the unprivileged console in a UEFI VM, run `tau-session --vm`. This starts a local X11 framebuffer host and uses Pixman to draw the tauWay output. From an existing Wayland or X11 session, run `tau-session --nested`. Both open the foot terminal. Run `tau-firefox` from foot to open Firefox as a native Wayland client.
 
 - Alt+Tab cycles through windows.
+- Alt+F1 through Alt+F3 select one of three workspaces. Hold Shift as well to take the focused window along.
 - Alt+F10 toggles maximization.
 - Alt+F4 closes the focused window.
 - Alt+Escape exits tauWay and returns to the parent session.

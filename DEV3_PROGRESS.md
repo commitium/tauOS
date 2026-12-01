@@ -47,3 +47,7 @@ The checkout still reports `28.0-dev.2`. Work for dev.3 can be built and tested 
 | tauWay | Provide the shell protocols needed for window tracking, workspaces and display settings. Check stability and performance with the shell active while keeping the existing regression tests. |
 
 Dev.3 completion requires an integrated graphical session that can launch apps, manage windows, change settings and perform session controls. Record new test results here before changing the release version or publishing a dev.3 image.
+
+### Workspace checkpoint
+
+Three keyboard-selectable workspaces support moving the focused window. Alt+Tab cycles within the selected workspace. All seven FreeBSD regression tests passed, including switching away from the launcher, moving it to workspace three and launching from there. Graphical workspace controls and running-window indicators remain open.
