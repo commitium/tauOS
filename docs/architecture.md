@@ -43,7 +43,11 @@ Qt 6 with QML is a candidate for tauShell and tauKit. FreeBSD Ports provides Qt 
 
 GTK 4 is another candidate. It has a Wayland backend, C APIs, and a FreeBSD port. Its widget and styling model would make it easier to share C tooling with tauWay, while Qt Quick offers a declarative model for a custom shell. Compare both on the same FreeBSD event, rendering, and accessibility checks before selecting a toolkit. [FreeBSD GTK 4 port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/gtk40/Makefile) · [GTK Wayland backend](https://docs.gtk.org/gtk4/wayland.html)
 
-The first tauShell launcher uses GTK 3 and GIO, which are already available in the VM. GIO handles desktop-entry discovery and launch. The launcher runs as a regular Wayland client during testing. Panel placement and window and workspace state will need compositor protocols as the shell grows. [Dev.3 progress](../DEV3_PROGRESS.md)
+### tauShell preview
+
+The launcher uses GTK 3 and delegates desktop-entry discovery and launch to GIO. The panel uses GTK Layer Shell on the primary output for the wallpaper and taskbar. It opens the configured HTTPS handler through GIO and starts foot directly. With `TAU_SHELL=1`, the unprivileged session runner starts the panel once the Wayland socket is ready and stops tauWay when the panel exits. [GTK Layer Shell API](https://github.com/wmww/gtk-layer-shell/blob/master/include/gtk-layer-shell.h)
+
+tauWay groups wallpaper, applications, panels, fullscreen windows and overlays in the wlroots scene. Layer surfaces recalculate the usable area on geometry, mapping and output changes. Maximized windows use that area and fullscreen windows span the whole output. The preview uses pointer input on the panel and keeps keyboard focus with the current application. Layer-surface keyboard modes and multi-output shell behavior need further work and verification. The repository carries the layer-shell protocol XML from wlroots 0.20.2 so Meson can generate the header used by the compositor. [wlroots protocol XML](https://gitlab.freedesktop.org/wlroots/wlroots/-/blob/0.20.2/protocol/wlr-layer-shell-unstable-v1.xml) · [Dev.3 progress](../DEV3_PROGRESS.md)
 
 ## First-party scope
 

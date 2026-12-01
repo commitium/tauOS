@@ -27,7 +27,7 @@ case "$backend" in
         XDG_RUNTIME_DIR="$work" "$parent" --headless >"$work/display" 2>"$work/parent.log" &
         ;;
     x11)
-        "$parent" -displayfd 1 -screen 0 1280x720x24 -nolisten tcp >"$work/display" 2>"$work/parent.log" &
+        "$parent" -displayfd 1 -screen 0 1280x900x24 -nolisten tcp >"$work/display" 2>"$work/parent.log" &
         ;;
     *) exit 1 ;;
 esac

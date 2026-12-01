@@ -74,7 +74,7 @@ static void window_configure(void *data, struct xdg_toplevel *window, int32_t wi
 }
 
 static bool check_maximize(struct wl_display *display, struct xdg_toplevel *window,
-		struct surface_state *state, bool maximize) {
+		struct surface_state *state, bool maximize, long expected_height) {
 	if (maximize) {
 		xdg_toplevel_set_maximized(window);
 	} else {
@@ -84,7 +84,8 @@ static bool check_maximize(struct wl_display *display, struct xdg_toplevel *wind
 	}
 	return state->maximized == maximize &&
 		(maximize ? state->width > SIZE && state->height > SIZE :
-			state->width == SIZE && state->height == SIZE);
+			state->width == SIZE && state->height == SIZE) &&
+		(!maximize || expected_height == 0 || state->height == expected_height);
 }
 
 static struct wl_buffer *create_buffer(struct wl_shm *shm) {
@@ -137,7 +138,8 @@ static bool submit_frame(struct wl_display *display, struct wl_surface *surface,
 	return state->presented;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+	long expected_height = argc > 1 ? strtol(argv[1], NULL, 10) : 0;
 	struct client client = {0};
 	struct surface_state window_state = {0};
 	struct surface_state popup_state = {0};
@@ -173,9 +175,10 @@ int main(void) {
 	if (!submit_frame(display, surface, xdg_surface, buffer, &window_state)) {
 		goto disconnect;
 	}
-	if (!check_maximize(display, window, &window_state, true) ||
-			!check_maximize(display, window, &window_state, false)) {
-		fputs("The compositor did not maximize and restore the window\n", stderr);
+	if (!check_maximize(display, window, &window_state, true, expected_height) ||
+			!check_maximize(display, window, &window_state, false, 0)) {
+		fprintf(stderr, "Unexpected maximize or restore geometry: %dx%d (expected maximize height %ld)\n",
+			window_state.width, window_state.height, expected_height);
 		goto disconnect;
 	}
 

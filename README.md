@@ -69,6 +69,16 @@ Use client window controls to move and resize windows. Run `foot -o csd.border-w
 
 With the FreeBSD `gtk3` package installed, Meson builds the first tauShell launcher. From the repository checkout inside the unprivileged Wayland session, run `./build/taushell`. Select an installed application and press Enter to open it.
 
+Install the FreeBSD `gtk-layer-shell` package and reconfigure Meson to build the desktop panel. With foot and a default web browser installed, run this from an existing graphical session as a regular user.
+
+```sh
+meson setup --reconfigure build
+meson compile -C build
+PATH="$PWD/build:$PATH" TAU_SHELL=1 sh image/tau-session.sh --nested
+```
+
+The panel opens the application launcher, foot, and the default browser. Log Out ends the nested session. This preview runs from the source build while the published dev.2 image uses the terminal session.
+
 Meson installs `tap` alongside `tauway`. Run package changes from an account authorized to use FreeBSD `pkg`.
 
 ```sh

@@ -29,9 +29,17 @@ xdg_shell_server = custom_target(
   command: [scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
+layer_shell_server = custom_target(
+  'layer-shell-server-header',
+  input: 'protocol/wlr-layer-shell-unstable-v1.xml',
+  output: 'wlr-layer-shell-unstable-v1-protocol.h',
+  command: [scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+
 tauway = executable(
   'tauway',
-  ['tauway/main.c', 'tauway/output.c', 'tauway/input.c', xdg_shell_server],
+  ['tauway/main.c', 'tauway/output.c', 'tauway/input.c', 'tauway/layers.c',
+    xdg_shell_server, layer_shell_server],
   dependencies: [wlroots, wayland_server, pixman, xkbcommon],
   c_args: ['-D_POSIX_C_SOURCE=200809L', '-DWLR_USE_UNSTABLE'],
   install: true,
@@ -43,8 +51,13 @@ install_data('tap/tap.sh', install_dir: get_option('bindir'), rename: 'tap',
   install_mode: 'r-xr-xr-x')
 
 gtk = dependency('gtk+-3.0', required: false)
+gtk_layer_shell = dependency('gtk-layer-shell-0', required: false, include_type: 'system')
 if gtk.found()
   taushell = executable('taushell', 'taushell/launcher.c', dependencies: [gtk, dependency('gio-unix-2.0')],
+    install: true)
+endif
+if gtk.found() and gtk_layer_shell.found()
+  taupanel = executable('taupanel', 'taushell/panel.c', dependencies: [gtk, gtk_layer_shell],
     install: true)
 endif
 

@@ -8,7 +8,10 @@
 #include <wlr/util/box.h>
 
 enum window_mode { WINDOW_NORMAL, WINDOW_MAXIMIZED, WINDOW_FULLSCREEN };
+enum { DESKTOP_LAYER_COUNT = 4 };
 struct wlr_seat_client;
+struct wlr_output;
+struct wlr_xdg_popup;
 
 struct compositor {
 	struct wl_display *display;
@@ -18,8 +21,12 @@ struct compositor {
 	struct wlr_output_layout *layout;
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
+	struct wlr_scene_tree *desktop_layers[DESKTOP_LAYER_COUNT];
+	struct wlr_scene_tree *application_layer, *fullscreen_layer;
 	struct wl_listener new_output, new_toplevel, new_popup;
-	struct wl_list windows;
+	struct wl_listener new_layer_surface, layout_change;
+	struct wl_event_source *layer_arrange_idle;
+	struct wl_list windows, layer_surfaces;
 	struct window *focused;
 	struct input *input;
 	unsigned next_window, outputs;
@@ -39,6 +46,12 @@ struct window {
 };
 
 void setup_outputs(struct compositor *server);
+bool setup_layers(struct compositor *server);
+void finish_layers(struct compositor *server);
+void arrange_layers(struct compositor *server);
+struct wlr_box usable_output_area(struct compositor *server, struct wlr_output *output);
+void set_usable_output_area(struct wlr_output *output, const struct wlr_box *box);
+void add_popup(struct wlr_xdg_popup *popup, struct wlr_scene_tree *parent);
 bool setup_input(struct compositor *server);
 void finish_input(struct compositor *server);
 void focus_window(struct compositor *server, struct window *window);

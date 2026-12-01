@@ -25,15 +25,23 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
     exec dbus-run-session -- /bin/sh "$0" "$@"
 fi
 command -v foot >/dev/null || die 'The foot Wayland terminal is required'
+case "${TAU_SHELL:-0}" in
+    0) ;;
+    1)
+        command -v taupanel >/dev/null && command -v taushell >/dev/null ||
+            die 'The tauShell session needs taupanel and taushell'
+        ;;
+    *) die 'TAU_SHELL must be 0 or 1' ;;
+esac
 
 state=$(mktemp -d "${TMPDIR:-/tmp}/tau-session.XXXXXXXX")
 compositor=
-terminal=
+desktop=
 cleanup() {
     trap - EXIT HUP INT TERM
-    if [ -n "$terminal" ]; then
-        kill "$terminal" 2>/dev/null || :
-        wait "$terminal" 2>/dev/null || :
+    if [ -n "$desktop" ]; then
+        kill "$desktop" 2>/dev/null || :
+        wait "$desktop" 2>/dev/null || :
     fi
     if [ -n "$compositor" ]; then
         kill "$compositor" 2>/dev/null || :
@@ -73,9 +81,16 @@ while :; do
 done
 export WAYLAND_DISPLAY
 unset DISPLAY WAYLAND_SOCKET
-foot &
-terminal=$!
 status=0
-wait "$compositor" || status=$?
-compositor=
+if [ "${TAU_SHELL:-0}" = 1 ]; then
+    taupanel &
+    desktop=$!
+    wait "$desktop" || status=$?
+    desktop=
+else
+    foot &
+    desktop=$!
+    wait "$compositor" || status=$?
+    compositor=
+fi
 exit "$status"

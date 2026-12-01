@@ -55,5 +55,15 @@ if xvfb.found()
         xdotool.full_path(), dbus.full_path(), gtk.get_variable(pkgconfig: 'prefix') / 'share'],
       timeout: 30,
     )
+    if gtk_layer_shell.found() and find_program('foot', required: false).found()
+      test(
+        'taupanel starts a desktop session and logs out',
+        find_program('sh'),
+        args: [files('nested.sh'), 'x11', xvfb.full_path(), files('panel.sh'), taupanel,
+          files('../image/tau-session.sh'), smoke_client, xdotool.full_path()],
+        depends: [taushell, tauway],
+        timeout: 45,
+      )
+    endif
   endif
 endif

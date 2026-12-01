@@ -26,7 +26,7 @@
 enum { OUTPUT_WIDTH = 1280, OUTPUT_HEIGHT = 720 };
 enum backend_mode { HEADLESS, NESTED, DRM };
 
-static bool fit_window(struct window *window) {
+static bool fit_window(struct window *window, enum window_mode mode) {
 	struct wlr_output_layout *layout = window->server->layout;
 	const struct wlr_box *geometry = &window->surface->geometry;
 	struct wlr_output *output = wlr_output_layout_output_at(layout,
@@ -38,8 +38,13 @@ static bool fit_window(struct window *window) {
 	if (output == NULL) {
 		return false;
 	}
-	struct wlr_box box;
-	wlr_output_layout_get_box(layout, output, &box);
+	struct wlr_box box = usable_output_area(window->server, output);
+	if (mode == WINDOW_FULLSCREEN) {
+		wlr_output_layout_get_box(layout, output, &box);
+	}
+	if (box.width <= 0 || box.height <= 0) {
+		return false;
+	}
 	wlr_scene_node_set_position(&window->tree->node, box.x, box.y);
 	wlr_xdg_toplevel_set_size(window->toplevel, box.width, box.height);
 	return true;
@@ -49,7 +54,7 @@ void update_window_sizes(struct compositor *server) {
 	struct window *window;
 	wl_list_for_each(window, &server->windows, mapped) {
 		if (window->mode != WINDOW_NORMAL) {
-			fit_window(window);
+			fit_window(window, window->mode);
 		}
 	}
 }
@@ -64,12 +69,17 @@ static void set_window_mode(struct window *window, enum window_mode mode) {
 		window->restore.x = window->tree->node.x;
 		window->restore.y = window->tree->node.y;
 	}
-	if (mode != WINDOW_NORMAL && !fit_window(window)) {
+	if (mode != WINDOW_NORMAL && !fit_window(window, mode)) {
 		wlr_xdg_surface_schedule_configure(window->surface);
 		return;
 	}
 	cancel_window_grab(window);
 	window->mode = mode;
+	struct wlr_scene_tree *parent = mode == WINDOW_FULLSCREEN ?
+		window->server->fullscreen_layer : window->server->application_layer;
+	if (window->tree->node.parent != parent) {
+		wlr_scene_node_reparent(&window->tree->node, parent);
+	}
 	wlr_xdg_toplevel_set_maximized(window->toplevel, mode == WINDOW_MAXIMIZED);
 	wlr_xdg_toplevel_set_fullscreen(window->toplevel, mode == WINDOW_FULLSCREEN);
 	if (mode == WINDOW_NORMAL && previous != WINDOW_NORMAL) {
@@ -200,7 +210,7 @@ static struct window *add_window(struct wlr_xdg_surface *surface,
 static void handle_toplevel(struct wl_listener *listener, void *event) {
 	struct compositor *server = wl_container_of(listener, server, new_toplevel);
 	struct wlr_xdg_toplevel *toplevel = event;
-	struct window *window = add_window(toplevel->base, &server->scene->tree,
+	struct window *window = add_window(toplevel->base, server->application_layer,
 		&toplevel->events.destroy);
 	if (window == NULL) {
 		return;
@@ -228,15 +238,22 @@ static void handle_toplevel(struct wl_listener *listener, void *event) {
 static void handle_popup(struct wl_listener *listener, void *event) {
 	(void)listener;
 	struct wlr_xdg_popup *popup = event;
-	struct wlr_xdg_surface *parent_surface = popup->parent == NULL ? NULL :
-		wlr_xdg_surface_try_from_wlr_surface(popup->parent);
+	if (popup->parent == NULL) {
+		// Layer shell can assign a parent after the popup object is created.
+		return;
+	}
+	struct wlr_xdg_surface *parent_surface = wlr_xdg_surface_try_from_wlr_surface(popup->parent);
 	struct window *parent = parent_surface == NULL ? NULL : parent_surface->data;
 	if (parent == NULL) {
 		wl_resource_post_error(popup->base->client->resource,
 			XDG_WM_BASE_ERROR_INVALID_POPUP_PARENT, "Popup requires a managed parent window");
 		return;
 	}
-	add_window(popup->base, parent->tree, &popup->events.destroy);
+	add_popup(popup, parent->tree);
+}
+
+void add_popup(struct wlr_xdg_popup *popup, struct wlr_scene_tree *parent) {
+	add_window(popup->base, parent, &popup->events.destroy);
 }
 
 static int stop_display(int signal_number, void *data) {
@@ -276,7 +293,10 @@ static int run_compositor(enum backend_mode mode) {
 	wl_list_init(&server.new_toplevel.link);
 	wl_list_init(&server.new_popup.link);
 	wl_list_init(&server.new_output.link);
+	wl_list_init(&server.new_layer_surface.link);
+	wl_list_init(&server.layout_change.link);
 	wl_list_init(&server.windows);
+	wl_list_init(&server.layer_surfaces);
 
 	wlr_log_init(WLR_INFO, NULL);
 	server.display = wl_display_create();
@@ -310,7 +330,7 @@ static int run_compositor(enum backend_mode mode) {
 		goto cleanup;
 	}
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.layout);
-	if (server.scene_layout == NULL || !setup_input(&server)) {
+	if (server.scene_layout == NULL || !setup_layers(&server) || !setup_input(&server)) {
 		fputs("tauway: Could not initialize output layout or input\n", stderr);
 		goto cleanup;
 	}
@@ -347,6 +367,7 @@ static int run_compositor(enum backend_mode mode) {
 
 cleanup:
 	wl_display_destroy_clients(server.display);
+	finish_layers(&server);
 	wl_list_remove(&server.new_toplevel.link);
 	wl_list_remove(&server.new_popup.link);
 	wl_list_remove(&server.new_output.link);

@@ -12,8 +12,26 @@ struct output {
 	struct compositor *server;
 	struct wlr_output *device;
 	struct wlr_scene_output *scene;
+	struct wlr_box usable;
 	struct wl_listener frame, request_state, destroy;
 };
+
+struct wlr_box usable_output_area(struct compositor *server, struct wlr_output *device) {
+	struct output *output = device->data;
+	if (output != NULL) {
+		return output->usable;
+	}
+	struct wlr_box box;
+	wlr_output_layout_get_box(server->layout, device, &box);
+	return box;
+}
+
+void set_usable_output_area(struct wlr_output *device, const struct wlr_box *box) {
+	struct output *output = device->data;
+	if (output != NULL) {
+		output->usable = *box;
+	}
+}
 
 static void frame(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -32,7 +50,7 @@ static void request_state(struct wl_listener *listener, void *data) {
 	struct output *output = wl_container_of(listener, output, request_state);
 	const struct wlr_output_event_request_state *event = data;
 	if (wlr_output_commit_state(output->device, event->state)) {
-		update_window_sizes(output->server);
+		arrange_layers(output->server);
 	} else {
 		fputs("tauway: Output rejected the requested mode\n", stderr);
 	}
@@ -45,6 +63,7 @@ static void destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
 	struct compositor *server = output->server;
+	output->device->data = NULL;
 	if (--server->outputs == 0 && server->exit_on_last_output) {
 		wl_display_terminate(server->display);
 	}
@@ -83,6 +102,7 @@ static void new_output(struct wl_listener *listener, void *data) {
 	wlr_scene_output_layout_add_output(server->scene_layout, layout, output->scene);
 	output->server = server;
 	output->device = device;
+	device->data = output;
 	output->frame.notify = frame;
 	output->request_state.notify = request_state;
 	output->destroy.notify = destroy;
@@ -90,6 +110,7 @@ static void new_output(struct wl_listener *listener, void *data) {
 	wl_signal_add(&device->events.request_state, &output->request_state);
 	wl_signal_add(&device->events.destroy, &output->destroy);
 	server->outputs++;
+	arrange_layers(server);
 	return;
 
 fail:

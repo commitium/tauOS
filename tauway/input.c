@@ -271,7 +271,9 @@ static void button(struct wl_listener *listener, void *data) {
 		struct wlr_surface *surface;
 		double sx, sy;
 		struct window *window = window_at(input, &surface, &sx, &sy);
-		focus_window(input->server, window);
+		if (window != NULL || surface == NULL) {
+			focus_window(input->server, window);
+		}
 	}
 	wlr_seat_pointer_notify_button(input->seat, event->time_msec, event->button, event->state);
 	if (input->grab != NULL && input->seat->pointer_state.button_count == 0) {

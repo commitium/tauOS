@@ -21,3 +21,9 @@ I’m saving a spot here for the first time tauWay lights up the Latitude’s in
 The first thing I built for tauShell was a way to open an app. I gave it two desktop entries for the test, one visible and one with `NoDisplay=true`. The hidden entry sorts first by name, so pressing Enter is a small but useful test of whether the launcher respects what each app says about showing up in a menu.
 
 I also started `tap`. Typing `ffox` is the fun part. FreeBSD’s `pkg` still gets to do the serious part, including deciding what the operation needs and showing the transaction. The Latitude’s spot in this diary is still open.
+
+### The bottom edge
+
+The first panel drew a clock and four buttons along the bottom of the nested desktop. My first automated click landed on the wallpaper. The nested window was 768 pixels tall, but the Xvfb desktop stopped at 720. I gave the test display enough room for the whole window. It now clicks through Applications and Log Out and checks that a maximized window leaves room for the panel.
+
+I also opened foot and Firefox from the panel itself. Seeing a real HTTPS page above the taskbar gave me a picture of the desktop we can build from here.
