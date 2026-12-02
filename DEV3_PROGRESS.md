@@ -51,3 +51,7 @@ Dev.3 completion requires an integrated graphical session that can launch apps, 
 ### Workspace checkpoint
 
 Three keyboard-selectable workspaces support moving the focused window. Alt+Tab cycles within the selected workspace. All seven FreeBSD regression tests passed, including switching away from the launcher, moving it to workspace three and launching from there. Graphical workspace controls and running-window indicators remain open.
+
+### December 2 image integration
+
+The image builder now packages taupanel, taushell and tap and declares the desktop runtime dependencies. The nested regression exercises automatic desktop selection with TAU_SHELL unset. Full image assembly and a fresh boot of this revision still need verification.

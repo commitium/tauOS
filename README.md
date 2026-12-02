@@ -111,3 +111,5 @@ From another terminal under the same account, set `XDG_RUNTIME_DIR` to that dire
 | 31.0 | Oslo | April 11, 2030 |
 
 First-party binaries derive their release version from the top-level Meson project. Upstream dependencies retain their own versions. See [the architecture notes](docs/architecture.md) for development choices and milestones.
+
+New image builds require gtk3 and gtk-layer-shell on the build host. The graphical session opens tauShell when both shell binaries are installed. Set TAU_SHELL=0 to start foot directly.

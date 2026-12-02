@@ -25,7 +25,13 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
     exec dbus-run-session -- /bin/sh "$0" "$@"
 fi
 command -v foot >/dev/null || die 'The foot Wayland terminal is required'
-case "${TAU_SHELL:-0}" in
+if [ -z "${TAU_SHELL+x}" ]; then
+    TAU_SHELL=0
+    if command -v taupanel >/dev/null && command -v taushell >/dev/null; then
+        TAU_SHELL=1
+    fi
+fi
+case "$TAU_SHELL" in
     0) ;;
     1)
         command -v taupanel >/dev/null && command -v taushell >/dev/null ||

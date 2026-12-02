@@ -31,3 +31,7 @@ I also opened foot and Firefox from the panel itself. Seeing a real HTTPS page a
 ### Moving the launcher
 
 The launcher now travels between workspaces. The regression test presses Enter on its old workspace and checks that nothing launches, then returns to its new workspace and opens the selected application.
+
+### December 2 — Starting the shell
+
+The session test now starts the desktop without a preview flag. The image recipe installs the same panel, launcher and package frontend used in the development checkout.

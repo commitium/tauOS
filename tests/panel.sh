@@ -34,7 +34,8 @@ Name=000 Panel Test
 Exec=/usr/bin/touch $work/launched
 EOF
 unset DBUS_SESSION_BUS_ADDRESS
-TAU_SHELL=1 WAYLAND_DEBUG=client sh "$session" "$backend" >"$work/session.log" 2>&1 &
+unset TAU_SHELL
+WAYLAND_DEBUG=client sh "$session" "$backend" >"$work/session.log" 2>&1 &
 desktop=$!
 
 await_log() {

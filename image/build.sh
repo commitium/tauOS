@@ -28,6 +28,8 @@ esac
     [ -f "$build/tauos-os-release" ] && [ -f "$build/tauway-check" ] ||
     die 'Build tauWay with Meson before assembling the image'
 version=$(sed -n 's/^VERSION_ID="\([0-9][0-9a-z.-]*\)"$/\1/p' "$build/tauos-os-release")
+[ -x "$build/taupanel" ] && [ -x "$build/taushell" ] ||
+    die 'Install gtk3 and gtk-layer-shell and rebuild the desktop with Meson'
 case "$version" in
     ''|*[!0-9a-z.-]*) die 'Could not read the tauOS version' ;;
 esac
@@ -64,7 +66,7 @@ printf 'Installing runtime packages\n'
 mount -t devfs devfs "$root/dev"
 mounted=yes
 pkg -r "$root" -o PKG_CACHEDIR=/var/cache/pkg install -y -r FreeBSD-ports \
-    pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus \
+    pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus gtk3 gtk-layer-shell \
     xdg-utils xorg-server xinit xauth xf86-video-scfb xf86-input-libinput
 
 printf 'Packaging tauWay %s\n' "$version"
@@ -72,6 +74,8 @@ package_root="$work/tauway"
 mkdir "$package_root"
 install -d -m 0755 "$package_root/usr/local/bin" "$package_root/usr/local/libexec/tauway"
 install -m 0555 "$build/tauway" "$package_root/usr/local/bin/tauway"
+install -m 0555 "$build/taupanel" "$build/taushell" "$package_root/usr/local/bin/"
+install -m 0555 "$image_dir/../tap/tap.sh" "$package_root/usr/local/bin/tap"
 install -m 0555 "$build/tauway-check" "$package_root/usr/local/bin/tauway-check"
 install -m 0444 "$image_dir/../tests/headless.sh" "$package_root/usr/local/libexec/tauway/headless.sh"
 install -m 0555 "$build/tests/headless-client" "$package_root/usr/local/libexec/tauway/headless-client"
@@ -81,6 +85,9 @@ install -d -m 0755 "$package_root/usr/local/share/applications"
 install -m 0444 "$image_dir/tau-firefox.desktop" "$package_root/usr/local/share/applications/"
 cat > "$work/plist" <<'EOF'
 bin/tauway
+bin/taupanel
+bin/taushell
+bin/tap
 bin/tauway-check
 bin/tau-session
 bin/tau-firefox
@@ -103,7 +110,7 @@ licenses: ["GPLv3"]
 annotations: { tauos_release: "$version" }
 deps: {
 EOF
-    for package in wlroots020 wayland pixman libxkbcommon dbus foot firefox; do
+    for package in wlroots020 wayland pixman libxkbcommon dbus foot firefox gtk3 gtk-layer-shell pkg; do
         entry=$(pkg -r "$root" query '%o %v' "$package")
         [ -n "$entry" ] || die "Missing installed dependency: $package"
         printf '  %s: { origin: "%s", version: "%s" },\n' \
