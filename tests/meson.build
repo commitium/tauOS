@@ -47,6 +47,20 @@ if xvfb.found()
   )
   xdotool = find_program('xdotool', required: false)
   dbus = find_program('dbus-run-session', required: false)
+  if gtk.found() and dbus.found()
+    appearance_test = executable('appearance-test',
+      ['appearance.c', '../taushell/settings.c'],
+      include_directories: include_directories('../taushell'), dependencies: gtk)
+    test('tauShell persists appearance settings', find_program('sh'),
+      args: [files('nested.sh'), 'x11', xvfb.full_path(), files('appearance.sh'),
+        appearance_test, dbus.full_path()])
+    notification_test = executable('notification-test',
+      ['notifications.c', '../taushell/notifications.c'],
+      include_directories: include_directories('..', '../taushell'), dependencies: gtk)
+    test('tauShell notification lifecycle', find_program('sh'),
+      args: [files('nested.sh'), 'x11', xvfb.full_path(), files('appearance.sh'),
+        notification_test, dbus.full_path()])
+  endif
   if gtk.found() and xdotool.found() and dbus.found()
     test(
       'taushell launches a desktop entry on Wayland',

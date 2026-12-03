@@ -66,7 +66,7 @@ printf 'Installing runtime packages\n'
 mount -t devfs devfs "$root/dev"
 mounted=yes
 pkg -r "$root" -o PKG_CACHEDIR=/var/cache/pkg install -y -r FreeBSD-ports \
-    pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus gtk3 gtk-layer-shell \
+    pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus gtk3 gtk-layer-shell doas \
     xdg-utils xorg-server xinit xauth xf86-video-scfb xf86-input-libinput
 
 printf 'Packaging tauWay %s\n' "$version"
@@ -143,6 +143,7 @@ install -m 0644 "$image_dir/mimeapps.list" "$root/etc/xdg/mimeapps.list"
 install -d -m 0755 "$root/usr/local/etc/X11/xorg.conf.d"
 install -m 0644 "$image_dir/scfb.conf" "$root/usr/local/etc/X11/xorg.conf.d/50-tau-vm.conf"
 pw -R "$root" useradd tau -m -s /bin/sh -w no
+install -o root -g wheel -m 0600 "$image_dir/doas.conf" "$root/usr/local/etc/doas.conf"
 pw -R "$root" lock root
 # Offer a local, unprivileged console for the development VM.
 printf '\ntauos-console:al=tau:tc=Pc:\n' >> "$root/etc/gettytab"
@@ -153,10 +154,14 @@ printf '\nRun tau-session --vm from a UEFI VM console. Run tauway-check for a he
 printf 'Creating the virtual disk\n'
 mkdir -p "$work/esp/EFI/BOOT"
 install -m 0644 "$root/boot/loader.efi" "$work/esp/EFI/BOOT/BOOTX64.EFI"
+install -m 0644 "$root/boot/pmbr" "$root/boot/gptboot" "$work/"
 makefs -t msdos -o fat_type=16 -s 32m "$work/efi.fs" "$work/esp"
 makefs -t ffs -B little -D -o version=2 -o softupdates=1 -s 8g "$work/root.fs" "$root"
-mkimg -s gpt -f vhd -b "$root/boot/pmbr" \
-    -p "freebsd-boot:=$root/boot/gptboot" -p "efi:=$work/efi.fs" \
+# Reclaim the extracted tree before writing another copy of the filesystem.
+chflags -R noschg,nouchg "$root"
+rm -rf "$root"
+mkimg -s gpt -f vhd -b "$work/pmbr" \
+    -p "freebsd-boot:=$work/gptboot" -p "efi:=$work/efi.fs" \
     -p "freebsd-ufs/tauos-root:=$work/root.fs" -o "$work/tauos.vhd"
 ln -h "$work/tauos.vhd" "$output"
 printf 'Built %s\n' "$output"

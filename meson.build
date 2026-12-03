@@ -21,6 +21,8 @@ xkbcommon = dependency('xkbcommon')
 protocols = dependency('wayland-protocols')
 scanner = find_program('wayland-scanner', native: true)
 xdg_shell_xml = protocols.get_variable(pkgconfig: 'pkgdatadir') / 'stable/xdg-shell/xdg-shell.xml'
+workspace_xml = protocols.get_variable(pkgconfig: 'pkgdatadir') / 'staging/ext-workspace/ext-workspace-v1.xml'
+foreign_toplevel_xml = 'protocol/wlr-foreign-toplevel-management-unstable-v1.xml'
 
 xdg_shell_server = custom_target(
   'xdg-shell-server-header',
@@ -38,7 +40,7 @@ layer_shell_server = custom_target(
 
 tauway = executable(
   'tauway',
-  ['tauway/main.c', 'tauway/output.c', 'tauway/input.c', 'tauway/layers.c',
+  ['tauway/main.c', 'tauway/output.c', 'tauway/input.c', 'tauway/layers.c', 'tauway/windows.c',
     xdg_shell_server, layer_shell_server],
   dependencies: [wlroots, wayland_server, pixman, xkbcommon],
   c_args: ['-D_POSIX_C_SOURCE=200809L', '-DWLR_USE_UNSTABLE'],
@@ -57,7 +59,20 @@ if gtk.found()
     install: true)
 endif
 if gtk.found() and gtk_layer_shell.found()
-  taupanel = executable('taupanel', 'taushell/panel.c', dependencies: [gtk, gtk_layer_shell],
+  panel_protocols = []
+  foreach name, xml : {'foreign-toplevel': foreign_toplevel_xml, 'ext-workspace': workspace_xml}
+    panel_protocols += custom_target(name + '-client-header',
+      input: xml,
+      output: name + '-client-protocol.h',
+      command: [scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+    panel_protocols += custom_target(name + '-client-code',
+      input: xml,
+      output: name + '-protocol.c',
+      command: [scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+  endforeach
+  taupanel = executable('taupanel', ['taushell/panel.c', 'taushell/windows.c',
+    'taushell/settings.c', 'taushell/power.c', 'taushell/notifications.c', panel_protocols],
+    dependencies: [gtk, gtk_layer_shell, dependency('wayland-client')],
     install: true)
 endif
 

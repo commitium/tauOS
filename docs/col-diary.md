@@ -35,3 +35,7 @@ The launcher now travels between workspaces. The regression test presses Enter o
 ### December 2 — Starting the shell
 
 The session test now starts the desktop without a preview flag. The image recipe installs the same panel, launcher and package frontend used in the development checkout.
+
+### December 2 — A place for running windows
+
+The panel now hears about a window when it opens. I tested that with the launcher alongside the notification and appearance checks. The appearance test saves a new theme, reloads it, and checks that the saved wallpaper preset comes back too.

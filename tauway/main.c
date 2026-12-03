@@ -82,6 +82,7 @@ static void set_window_mode(struct window *window, enum window_mode mode) {
 	}
 	wlr_xdg_toplevel_set_maximized(window->toplevel, mode == WINDOW_MAXIMIZED);
 	wlr_xdg_toplevel_set_fullscreen(window->toplevel, mode == WINDOW_FULLSCREEN);
+	publish_window_mode(window);
 	if (mode == WINDOW_NORMAL && previous != WINDOW_NORMAL) {
 		struct wlr_box box = window->restore;
 		wlr_scene_node_set_position(&window->tree->node, box.x, box.y);
@@ -99,6 +100,7 @@ static void handle_map(struct wl_listener *listener, void *event) {
 	window->workspace = window->server->workspace;
 	wlr_scene_node_set_enabled(&window->tree->node, true);
 	wl_list_insert(&window->server->windows, &window->mapped);
+	publish_window(window);
 	focus_window(window->server, window);
 }
 
@@ -109,6 +111,7 @@ static void handle_unmap(struct wl_listener *listener, void *event) {
 	cancel_window_grab(window);
 	wl_list_remove(&window->mapped);
 	wl_list_init(&window->mapped);
+	unpublish_window(window);
 	if (server->focused == window) {
 		focus_workspace(server);
 	}
@@ -295,6 +298,7 @@ static int run_compositor(enum backend_mode mode) {
 	wl_list_init(&server.new_output.link);
 	wl_list_init(&server.new_layer_surface.link);
 	wl_list_init(&server.layout_change.link);
+	wl_list_init(&server.workspace_commit.link);
 	wl_list_init(&server.windows);
 	wl_list_init(&server.layer_surfaces);
 
@@ -330,7 +334,8 @@ static int run_compositor(enum backend_mode mode) {
 		goto cleanup;
 	}
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.layout);
-	if (server.scene_layout == NULL || !setup_layers(&server) || !setup_input(&server)) {
+	if (server.scene_layout == NULL || !setup_layers(&server) || !setup_input(&server) ||
+			!setup_window_protocols(&server)) {
 		fputs("tauway: Could not initialize output layout or input\n", stderr);
 		goto cleanup;
 	}
@@ -367,6 +372,7 @@ static int run_compositor(enum backend_mode mode) {
 
 cleanup:
 	wl_display_destroy_clients(server.display);
+	finish_window_protocols(&server);
 	finish_layers(&server);
 	wl_list_remove(&server.new_toplevel.link);
 	wl_list_remove(&server.new_popup.link);

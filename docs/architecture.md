@@ -51,4 +51,6 @@ tauWay groups wallpaper, applications, panels, fullscreen windows and overlays i
 
 ## First-party scope
 
+The taskbar uses wlr-foreign-toplevel-management for window titles and activation, and ext-workspace for workspace state and selection. The panel receives desktop notifications over the session bus. Appearance settings use a per-user configuration file. The image gives its development console account permission through `doas` to run `/sbin/shutdown -p now` and `/sbin/shutdown -r now`.
+
 tauShell will own the desktop experience and tauKit will supply shared controls and appearance, including light and dark themes. The planned applications are tauFiles, tauSettings, tauStore, and tauTerminal. The planned system interfaces are tauLogin, tauUpdate, and tauInstall. Keep package and system privileges in the existing FreeBSD mechanisms until those interfaces have a defined authorization model.

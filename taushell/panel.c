@@ -2,6 +2,11 @@
 #include <gtk/gtk.h>
 #include <gtk-layer-shell.h>
 
+#include "notifications.h"
+#include "power.h"
+#include "settings.h"
+#include "windows.h"
+
 static void show_error(GtkLabel *message, GError *error) {
 	gtk_label_set_text(message, error->message);
 	gtk_widget_set_tooltip_text(GTK_WIDGET(message), error->message);
@@ -92,6 +97,7 @@ static void open_desktop(GtkApplication *app, gpointer data) {
 		"#tau-panel button { background: #203c50; color: #f2f7fa; border: 0;"
 		" border-radius: 5px; padding: 4px 10px; text-shadow: none; box-shadow: none; }"
 		"#tau-panel button:hover { background: #31556a; }"
+		"#tau-panel button.active { background: #356a76; }"
 		"#tau-clock { font-weight: bold; padding: 0 10px; }";
 	g_autoptr(GtkCssProvider) css = gtk_css_provider_new();
 	gtk_css_provider_load_from_data(css, style, -1, NULL);
@@ -120,7 +126,11 @@ static void open_desktop(GtkApplication *app, gpointer data) {
 	GtkWidget *browser = gtk_button_new_with_label("Web");
 	g_signal_connect(browser, "clicked", G_CALLBACK(launch_browser), message);
 	gtk_box_pack_start(GTK_BOX(row), browser, FALSE, FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(row), message, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(row), tau_windows_new(), TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(row), message, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(row), tau_settings_button(app), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(row), tau_notifications_button_new(app), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(row), tau_power_button(app), FALSE, FALSE, 0);
 
 	GtkWidget *clock = gtk_label_new(NULL);
 	gtk_widget_set_name(clock, "tau-clock");

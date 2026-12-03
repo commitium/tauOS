@@ -110,6 +110,7 @@ static void new_output(struct wl_listener *listener, void *data) {
 	wl_signal_add(&device->events.request_state, &output->request_state);
 	wl_signal_add(&device->events.destroy, &output->destroy);
 	server->outputs++;
+	workspace_output_enter(server, device);
 	arrange_layers(server);
 	return;
 

@@ -55,3 +55,11 @@ Three keyboard-selectable workspaces support moving the focused window. Alt+Tab 
 ### December 2 image integration
 
 The image builder now packages taupanel, taushell and tap and declares the desktop runtime dependencies. The nested regression exercises automatic desktop selection with TAU_SHELL unset. Full image assembly and a fresh boot of this revision still need verification.
+
+### December 2 desktop controls
+
+- The taskbar lists running windows and brings a selected window forward, including across workspaces. Its three numbered buttons select workspaces through the Wayland workspace protocol.
+- The notification center receives session D-Bus notifications and keeps an in-memory history. Appearance settings apply the shell theme and wallpaper immediately and save them per user.
+- The Power dialog confirms shutdown or restart. The image policy delegates two exact shutdown commands to the development console user. The FreeBSD `doas` policy check accepted both commands and rejected a shell and alternate shutdown arguments.
+- All nine FreeBSD tests passed with compiler warnings treated as errors. The nested suite verified workspace and taskbar protocol updates. The appearance and notification tests verified setting reload and notification replacement, dismissal and expiry. Physical power actions and the fresh UEFI boot need verification.
+- The system tray, display, input and networking controls, and Latitude hardware checks remain open.

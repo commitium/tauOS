@@ -82,6 +82,9 @@ void focus_window(struct compositor *server, struct window *window) {
 	if (previous != NULL && previous->surface->initialized) {
 		wlr_xdg_toplevel_set_activated(previous->toplevel, false);
 	}
+	if (previous != NULL) {
+		publish_window_focus(previous, false);
+	}
 	server->focused = window;
 	if (window == NULL) {
 		wlr_seat_keyboard_notify_clear_focus(server->input->seat);
@@ -91,6 +94,7 @@ void focus_window(struct compositor *server, struct window *window) {
 	wl_list_remove(&window->mapped);
 	wl_list_insert(&server->windows, &window->mapped);
 	wlr_xdg_toplevel_set_activated(window->toplevel, true);
+	publish_window_focus(window, true);
 	enter_window(server->input, window);
 }
 
@@ -105,23 +109,16 @@ void focus_workspace(struct compositor *server) {
 	focus_window(server, NULL);
 }
 
+struct wlr_seat *compositor_seat(struct compositor *server) {
+	return server->input->seat;
+}
+
 static bool handle_shortcut(struct input *input, xkb_keysym_t sym, uint32_t code) {
 	struct compositor *server = input->server;
-	if (sym >= XKB_KEY_F1 && sym <= XKB_KEY_F3) {
-		server->workspace = sym - XKB_KEY_F1;
-		if (server->focused != NULL) {
-			cancel_window_grab(server->focused);
-			if (wlr_keyboard_get_modifiers(&input->keys->keyboard) & WLR_MODIFIER_SHIFT) {
-				server->focused->workspace = server->workspace;
-			}
-		}
-		struct window *window;
-		wl_list_for_each(window, &server->windows, mapped) {
-			wlr_scene_node_set_enabled(&window->tree->node, window->workspace == server->workspace);
-		}
-		wlr_seat_pointer_notify_clear_focus(input->seat);
-		focus_workspace(server);
+	if (sym >= XKB_KEY_F1 && sym < XKB_KEY_F1 + WORKSPACE_COUNT) {
 		input->shortcut[code] = true;
+		switch_workspace(server, sym - XKB_KEY_F1,
+			wlr_keyboard_get_modifiers(&input->keys->keyboard) & WLR_MODIFIER_SHIFT);
 		return true;
 	}
 	if (sym == XKB_KEY_Escape) {

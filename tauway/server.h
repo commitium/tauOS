@@ -8,8 +8,9 @@
 #include <wlr/util/box.h>
 
 enum window_mode { WINDOW_NORMAL, WINDOW_MAXIMIZED, WINDOW_FULLSCREEN };
-enum { DESKTOP_LAYER_COUNT = 4 };
+enum { DESKTOP_LAYER_COUNT = 4, WORKSPACE_COUNT = 3 };
 struct wlr_seat_client;
+struct wlr_seat;
 struct wlr_output;
 struct wlr_xdg_popup;
 
@@ -25,6 +26,10 @@ struct compositor {
 	struct wlr_scene_tree *application_layer, *fullscreen_layer;
 	struct wl_listener new_output, new_toplevel, new_popup;
 	struct wl_listener new_layer_surface, layout_change;
+	struct wl_listener workspace_commit;
+	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevels;
+	struct wlr_ext_workspace_group_handle_v1 *workspace_group;
+	struct wlr_ext_workspace_handle_v1 *workspace_handles[WORKSPACE_COUNT];
 	struct wl_event_source *layer_arrange_idle;
 	struct wl_list windows, layer_surfaces;
 	struct window *focused;
@@ -40,6 +45,8 @@ struct window {
 	struct wlr_scene_tree *tree;
 	struct wl_listener commit, role_destroy, tree_destroy;
 	struct wl_listener map, unmap, maximize, fullscreen, move, resize;
+	struct wl_listener foreign_title, foreign_app_id, foreign_activate, foreign_close;
+	struct wlr_foreign_toplevel_handle_v1 *foreign;
 	struct wl_list mapped;
 	unsigned workspace;
 	enum window_mode mode;
@@ -57,6 +64,15 @@ bool setup_input(struct compositor *server);
 void finish_input(struct compositor *server);
 void focus_window(struct compositor *server, struct window *window);
 void focus_workspace(struct compositor *server);
+void switch_workspace(struct compositor *server, unsigned workspace, bool move_focused);
+struct wlr_seat *compositor_seat(struct compositor *server);
+bool setup_window_protocols(struct compositor *server);
+void finish_window_protocols(struct compositor *server);
+void workspace_output_enter(struct compositor *server, struct wlr_output *output);
+void publish_window(struct window *window);
+void unpublish_window(struct window *window);
+void publish_window_focus(struct window *window, bool focused);
+void publish_window_mode(struct window *window);
 void begin_window_grab(struct window *window, struct wlr_seat_client *seat,
 	uint32_t serial, uint32_t edges);
 void cancel_window_grab(struct window *window);

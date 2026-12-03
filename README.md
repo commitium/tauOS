@@ -78,7 +78,9 @@ meson compile -C build
 PATH="$PWD/build:$PATH" TAU_SHELL=1 sh image/tau-session.sh --nested
 ```
 
-The panel opens the application launcher, foot, and the default browser. Log Out ends the nested session. This preview runs from the source build while the published dev.2 image uses the terminal session.
+The panel opens the application launcher, foot, and the default browser. Click a running window to bring it forward, or choose a numbered workspace. Settings saves the shell theme and wallpaper. Notifications opens the current session's notification history. Log Out ends the session.
+
+The development image's Power dialog uses two fixed FreeBSD shutdown commands authorized through `doas`. [FreeBSD Handbook on doas](https://docs.freebsd.org/en/books/handbook/security/#security-doas)
 
 Meson installs `tap` alongside `tauway`. Run package changes from an account authorized to use FreeBSD `pkg`.
 
