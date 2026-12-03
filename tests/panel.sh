@@ -66,7 +66,9 @@ export WAYLAND_DISPLAY=wayland-0
 await_log 'xdg_surface#[0-9]+\.ack_configure\('
 await_log 'zwlr_foreign_toplevel_handle_v1#[0-9]+\.title\("tauShell Applications"\)'
 await_log 'ext_workspace_handle_v1#[0-9]+\.name\("3"\)'
-"$xdotool" key alt+F2 Return
+"$xdotool" mousemove --window "$output" 310 "$((height - zone / 2))" click 1
+await_log 'ext_workspace_handle_v1#[0-9]+\.activate\('
+"$xdotool" key Return
 sleep 1
 [ ! -f "$work/launched" ]
 "$xdotool" key alt+F1 alt+shift+F3
