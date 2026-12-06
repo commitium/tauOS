@@ -10,6 +10,7 @@ The checkout reports **tauOS 28.0-dev.3** / **tauWay 28.0-dev.3**. The FreeBSD p
 - A client can test or apply mode, scale, position, and enabled state. The compositor commits the backend state, then moves outputs in the layout. Maximized windows follow the new usable area.
 - Turning off every output is rejected. Variable refresh is left unchanged.
 - tauShell Settings has Appearance and Display pages. Display lists each head and applies the selection immediately. The page is available in a tauWay session.
+- Settings uses the shell palette. Each output is a card with its resolution, a scale choice, and position. The panel separates the window list from the system buttons.
 
 ### Verification
 
