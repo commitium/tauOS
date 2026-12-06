@@ -6,7 +6,7 @@ tauOS is an independent desktop operating system in initial development. It targ
 
 ## Amsterdam development
 
-This checkout targets **tauOS 28.0-dev.2** and **tauWay 28.0-dev.2**. The verified `28.0-dev.1` image boots to a console. Work on the graphical session is in progress. tauWay supports a headless software output, nested Wayland and X11 output, and a DRM/KMS development path.
+This checkout targets **tauOS 28.0-dev.3** and **tauWay 28.0-dev.3**. The verified `28.0-dev.1` image boots to a console, and `28.0-dev.2` added the graphical session. This version is the early tauShell desktop, including display configuration. tauWay supports a headless software output, nested Wayland and X11 output, and a DRM/KMS development path.
 
 | Amsterdam milestone | Scope |
 | --- | --- |
@@ -41,7 +41,7 @@ The integration suite covers headless and nested Wayland output. It renders a wi
 On FreeBSD amd64, download `base.txz` and `kernel.txz` from the FreeBSD 15.1-RELEASE amd64 distribution directory. The image builder verifies both archives against the checked-in SHA-256 hashes. Build and test tauWay using the steps above. Then run the image assembler as root, with at least 20 GiB free for the staging tree and disk files. [FreeBSD distribution archives](https://download.freebsd.org/releases/amd64/15.1-RELEASE/)
 
 ```sh
-sh image/build.sh build build/tauOS-28.0-dev.2-amd64.vhd /path/to/distfiles
+sh image/build.sh build build/tauOS-28.0-dev.3-amd64.vhd /path/to/distfiles
 ```
 
 Attach a copy of the VHD to a new amd64 VM as a SATA disk. The image has boot loaders for BIOS and UEFI. The VGA console signs in as the unprivileged `tau` user, remote SSH is disabled, and the root password is locked. A VM operator can use FreeBSD's single-user boot mode for administrative setup.
@@ -52,7 +52,7 @@ tauway --version
 pkg info tauway
 ```
 
-The FreeBSD package uses the version `28.0.a2` so `pkg` sorts the development milestones before beta. The binary, image, and package's `tauos_release` annotation use `28.0-dev.2`. [Development image architecture](docs/architecture.md#development-image)
+The FreeBSD package uses the version `28.0.a3` so `pkg` sorts the development milestones before beta. The binary, image, and package's `tauos_release` annotation use `28.0-dev.3`. [Development image architecture](docs/architecture.md#development-image)
 
 ### Start a graphical development session
 
@@ -78,7 +78,7 @@ meson compile -C build
 PATH="$PWD/build:$PATH" TAU_SHELL=1 sh image/tau-session.sh --nested
 ```
 
-The panel opens the application launcher, foot, and the default browser. Click a running window to bring it forward, or choose a numbered workspace. Settings saves the shell theme and wallpaper. Notifications opens the current session's notification history. Log Out ends the session.
+The panel opens the application launcher, foot, and the default browser. Click a running window to bring it forward, or choose a numbered workspace. Settings saves the shell theme and wallpaper, and its Display page changes output mode, scale, position, and whether an output is enabled. The compositor rejects a configuration that would disable every output. Notifications opens the current session's notification history. Log Out ends the session.
 
 The development image's Power dialog uses two fixed FreeBSD shutdown commands authorized through `doas`. [FreeBSD Handbook on doas](https://docs.freebsd.org/en/books/handbook/security/#security-doas)
 

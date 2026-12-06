@@ -13,6 +13,7 @@ struct wlr_seat_client;
 struct wlr_seat;
 struct wlr_output;
 struct wlr_xdg_popup;
+struct wlr_output_manager_v1;
 
 struct compositor {
 	struct wl_display *display;
@@ -26,16 +27,17 @@ struct compositor {
 	struct wlr_scene_tree *application_layer, *fullscreen_layer;
 	struct wl_listener new_output, new_toplevel, new_popup;
 	struct wl_listener new_layer_surface, layout_change;
-	struct wl_listener workspace_commit;
+	struct wl_listener workspace_commit, output_apply, output_test;
+	struct wlr_output_manager_v1 *output_manager;
 	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevels;
 	struct wlr_ext_workspace_group_handle_v1 *workspace_group;
 	struct wlr_ext_workspace_handle_v1 *workspace_handles[WORKSPACE_COUNT];
 	struct wl_event_source *layer_arrange_idle;
-	struct wl_list windows, layer_surfaces;
+	struct wl_list windows, layer_surfaces, monitors;
 	struct window *focused;
 	struct input *input;
 	unsigned next_window, outputs, workspace;
-	bool exit_on_last_output;
+	bool exit_on_last_output, closing;
 };
 
 struct window {
@@ -53,7 +55,8 @@ struct window {
 	struct wlr_box restore;
 };
 
-void setup_outputs(struct compositor *server);
+bool setup_outputs(struct compositor *server);
+void finish_outputs(struct compositor *server);
 bool setup_layers(struct compositor *server);
 void finish_layers(struct compositor *server);
 void arrange_layers(struct compositor *server);

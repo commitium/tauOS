@@ -4,6 +4,7 @@
 
 #include <glib/gstdio.h>
 
+#include "display.h"
 #include "settings.h"
 
 struct appearance {
@@ -29,7 +30,54 @@ static void apply_appearance(struct appearance *appearance, const char *theme,
 	const char *panel_style = light ?
 		"#tau-panel { background: #f2f6f8; color: #162831; }"
 		"#tau-panel button { background: #dce7ee; color: #162831; }"
-		"#tau-panel button:hover { background: #c3d8e3; }" : "";
+		"#tau-panel button:hover { background: #c3d8e3; }"
+		"#tau-panel button.active { background: #1d6d6a; color: #f4f7f8; }"
+		"#tau-panel-gap { background: #c5d5de; }"
+		"#tau-clock { color: #1d4c52; }" : "";
+	const char *chrome = light ?
+		"#tau-settings { background-color: #f4f7f8; color: #162831; }"
+		"#tau-settings headerbar { background-color: #e7eef2; color: #162831;"
+		" border-bottom: 1px solid #c5d5de; box-shadow: none; }"
+		"#tau-settings label { color: #162831; }"
+		"#tau-output-name { font-weight: bold; }"
+		"#tau-settings #tau-output-detail, #tau-settings #tau-output-summary { color: #4d6672; }"
+		"#tau-output { background-color: #ffffff; border: 1px solid #d3e0e6; border-radius: 8px; }"
+		"#tau-settings button { background-image: none; background-color: #dce7ee; color: #162831;"
+		" border: 0; border-radius: 5px; box-shadow: none; text-shadow: none; }"
+		"#tau-settings button:hover { background-color: #c3d8e3; }"
+		"#tau-settings button.suggested-action, #tau-settings button.scale.on {"
+		" background-image: none; background-color: #1d6d6a; color: #f4f7f8; }"
+		"#tau-settings notebook, #tau-settings notebook stack, #tau-settings notebook header {"
+		" background-color: transparent; border-color: transparent; }"
+		"#tau-settings notebook tab { background-color: transparent; color: #4d6672; border: 0;"
+		" border-bottom: 2px solid transparent; padding: 8px 14px; box-shadow: none; }"
+		"#tau-settings notebook tab:checked { color: #162831; border-bottom: 2px solid #1d6d6a; }"
+		"#tau-settings combobox button, #tau-settings spinbutton, #tau-settings entry,"
+		"#tau-settings spinbutton entry { background-image: none; background-color: #ffffff;"
+		" color: #162831; border: 1px solid #d3e0e6; }"
+		"#tau-settings spinbutton button { background-color: #dce7ee; color: #162831; }" :
+		"#tau-settings { background-color: #13283a; color: #f2f7fa; }"
+		"#tau-settings headerbar { background-color: #0f2030; color: #f2f7fa;"
+		" border-bottom: 1px solid #2a4558; box-shadow: none; }"
+		"#tau-settings headerbar label, #tau-settings label { color: #e7f1f5; }"
+		"#tau-output-name { font-weight: bold; }"
+		"#tau-settings #tau-output-detail, #tau-settings #tau-output-summary { color: #8eabba; }"
+		"#tau-output { background-color: #0e1c2b; border: 1px solid #2c4d60; border-radius: 8px; }"
+		"#tau-settings button { background-image: none; background-color: #203c50; color: #f2f7fa;"
+		" border: 0; border-radius: 5px; box-shadow: none; text-shadow: none; }"
+		"#tau-settings button:hover { background-color: #31556a; }"
+		"#tau-settings button.suggested-action, #tau-settings button.scale.on {"
+		" background-image: none; background-color: #1d6d6a; color: #f2f7fa; }"
+		"#tau-settings notebook, #tau-settings notebook stack, #tau-settings notebook header {"
+		" background-color: transparent; border-color: transparent; }"
+		"#tau-settings notebook tab { background-color: transparent; color: #9db4c2; border: 0;"
+		" border-bottom: 2px solid transparent; padding: 8px 14px; box-shadow: none; }"
+		"#tau-settings notebook tab:checked { color: #f2f7fa; border-bottom: 2px solid #3aa89a; }"
+		"#tau-settings combobox button, #tau-settings spinbutton, #tau-settings entry,"
+		"#tau-settings spinbutton entry { background-image: none; background-color: #0e1c2b;"
+		" color: #f2f7fa; border: 1px solid #2c4d60; }"
+		"#tau-settings spinbutton button { background-color: #203c50; color: #f2f7fa; border: 0; }"
+		"#tau-settings headerbar button { background-color: transparent; }";
 	const char *wall_style = "";
 	g_autofree char *custom_style = NULL;
 	if (g_strcmp0(wallpaper, "harbour") == 0) {
@@ -45,7 +93,7 @@ static void apply_appearance(struct appearance *appearance, const char *theme,
 		wall_style = custom_style;
 	}
 
-	g_autofree char *css = g_strconcat(panel_style, wall_style, NULL);
+	g_autofree char *css = g_strconcat(panel_style, wall_style, chrome, NULL);
 	gtk_css_provider_load_from_data(appearance->css, css, -1, NULL);
 	GtkSettings *gtk_settings = gtk_settings_get_for_screen(appearance->screen);
 	g_object_set(gtk_settings, "gtk-application-prefer-dark-theme", !light, NULL);
@@ -117,15 +165,24 @@ static void open_settings(GtkButton *button, gpointer data) {
 
 	GtkWidget *window = gtk_application_window_new(appearance->app);
 	appearance->window = window;
-	gtk_window_set_title(GTK_WINDOW(window), "tauOS Appearance");
-	gtk_window_set_default_size(GTK_WINDOW(window), 420, -1);
+	gtk_widget_set_name(window, "tau-settings");
+	gtk_window_set_title(GTK_WINDOW(window), "tauOS Settings");
+	gtk_window_set_default_size(GTK_WINDOW(window), 480, -1);
+	GtkWidget *header = gtk_header_bar_new();
+	gtk_header_bar_set_title(GTK_HEADER_BAR(header), "Settings");
+	gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header), TRUE);
+	gtk_window_set_titlebar(GTK_WINDOW(window), header);
 	g_signal_connect(window, "destroy", G_CALLBACK(close_settings), appearance);
 
 	GtkWidget *layout = gtk_grid_new();
 	gtk_container_set_border_width(GTK_CONTAINER(layout), 18);
 	gtk_grid_set_row_spacing(GTK_GRID(layout), 12);
 	gtk_grid_set_column_spacing(GTK_GRID(layout), 18);
-	gtk_container_add(GTK_CONTAINER(window), layout);
+	GtkWidget *notebook = gtk_notebook_new();
+	gtk_notebook_set_show_border(GTK_NOTEBOOK(notebook), FALSE);
+	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), layout, gtk_label_new("Appearance"));
+	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), tau_display_page(), gtk_label_new("Display"));
+	gtk_container_add(GTK_CONTAINER(window), notebook);
 
 	GtkWidget *theme_combo = gtk_combo_box_text_new();
 	appearance->theme = GTK_COMBO_BOX(theme_combo);
@@ -189,7 +246,7 @@ GtkWidget *tau_settings_button(GtkApplication *app) {
 	appearance->path = g_build_filename(g_get_user_config_dir(), "tauos", "appearance.ini", NULL);
 	g_object_set_data_full(G_OBJECT(app), "tau-appearance", appearance, free_appearance);
 	gtk_style_context_add_provider_for_screen(appearance->screen,
-		GTK_STYLE_PROVIDER(appearance->css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+		GTK_STYLE_PROVIDER(appearance->css), GTK_STYLE_PROVIDER_PRIORITY_USER);
 
 	g_autoptr(GKeyFile) file = g_key_file_new();
 	g_key_file_load_from_file(file, appearance->path, G_KEY_FILE_NONE, NULL);
