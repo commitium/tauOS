@@ -4,6 +4,7 @@
 
 #include <glib/gstdio.h>
 
+#include "display.h"
 #include "settings.h"
 
 struct appearance {
@@ -117,15 +118,18 @@ static void open_settings(GtkButton *button, gpointer data) {
 
 	GtkWidget *window = gtk_application_window_new(appearance->app);
 	appearance->window = window;
-	gtk_window_set_title(GTK_WINDOW(window), "tauOS Appearance");
-	gtk_window_set_default_size(GTK_WINDOW(window), 420, -1);
+	gtk_window_set_title(GTK_WINDOW(window), "tauOS Settings");
+	gtk_window_set_default_size(GTK_WINDOW(window), 480, -1);
 	g_signal_connect(window, "destroy", G_CALLBACK(close_settings), appearance);
 
 	GtkWidget *layout = gtk_grid_new();
 	gtk_container_set_border_width(GTK_CONTAINER(layout), 18);
 	gtk_grid_set_row_spacing(GTK_GRID(layout), 12);
 	gtk_grid_set_column_spacing(GTK_GRID(layout), 18);
-	gtk_container_add(GTK_CONTAINER(window), layout);
+	GtkWidget *notebook = gtk_notebook_new();
+	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), layout, gtk_label_new("Appearance"));
+	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), tau_display_page(), gtk_label_new("Display"));
+	gtk_container_add(GTK_CONTAINER(window), notebook);
 
 	GtkWidget *theme_combo = gtk_combo_box_text_new();
 	appearance->theme = GTK_COMBO_BOX(theme_combo);

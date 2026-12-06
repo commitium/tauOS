@@ -28,6 +28,21 @@ test(
   timeout: 20,
 )
 
+display_client = executable(
+  'display-client',
+  ['display-client.c', xdg_shell_client, xdg_shell_code,
+    output_management_client_header, output_management_client_code],
+  dependencies: wayland_client,
+  c_args: ['-D_POSIX_C_SOURCE=200809L'],
+)
+
+test(
+  'tauway display configuration',
+  find_program('sh'),
+  args: [files('headless.sh'), tauway, display_client, meson.project_version()],
+  timeout: 20,
+)
+
 test(
   'tauway nested Wayland frame',
   find_program('sh'),
@@ -49,8 +64,10 @@ if xvfb.found()
   dbus = find_program('dbus-run-session', required: false)
   if gtk.found() and dbus.found()
     appearance_test = executable('appearance-test',
-      ['appearance.c', '../taushell/settings.c'],
-      include_directories: include_directories('../taushell'), dependencies: gtk)
+      ['appearance.c', '../taushell/settings.c', '../taushell/display.c',
+        output_management_client_header, output_management_client_code],
+      include_directories: include_directories('../taushell'),
+      dependencies: [gtk, wayland_client])
     test('tauShell persists appearance settings', find_program('sh'),
       args: [files('nested.sh'), 'x11', xvfb.full_path(), files('appearance.sh'),
         appearance_test, dbus.full_path()])

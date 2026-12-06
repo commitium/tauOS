@@ -12,7 +12,7 @@ The image assembles upstream FreeBSD base and kernel release archives into a fre
 
 tauWay uses wlroots 0.20 for headless, nested Wayland, nested X11, and DRM/KMS output. The headless mode uses a fixed virtual output and Pixman. The nested modes use the parent session for input and presentation. The DRM mode uses libinput and needs a kernel driver and an active seat. Pointer and keyboard focus follow mapped windows on a single seat, and clipboard and primary selection use the Wayland seat protocols. Clipboard ownership is scoped to the tauWay session. [FreeBSD wlroots port](https://github.com/freebsd/freebsd-ports/blob/2026Q4/x11-toolkits/wlroots020/Makefile) · [FreeBSD Wayland handbook](https://docs.freebsd.org/en/books/handbook/wayland/)
 
-Keep window policy in tauWay and run desktop interfaces as Wayland clients. Future milestones cover launchers, workspaces, panels, notifications, settings, output management, and XWayland compatibility.
+Keep window policy in tauWay and run desktop interfaces as Wayland clients. tauWay publishes wlr-output-management-unstable-v1 alongside layer shell, foreign toplevels, and ext-workspace. A client submits one configuration for every head. tauWay tests the modes with the backend, then applies scale, transform, and position. It rejects a configuration that disables every output and leaves variable refresh unchanged. XWayland compatibility remains a later milestone.
 
 ## Graphical development and validation
 
@@ -51,6 +51,6 @@ tauWay groups wallpaper, applications, panels, fullscreen windows and overlays i
 
 ## First-party scope
 
-The taskbar uses wlr-foreign-toplevel-management for window titles and activation, and ext-workspace for workspace state and selection. The panel receives desktop notifications over the session bus. Appearance settings use a per-user configuration file. The image gives its development console account permission through `doas` to run `/sbin/shutdown -p now` and `/sbin/shutdown -r now`.
+The taskbar uses wlr-foreign-toplevel-management for window titles and activation, and ext-workspace for workspace state and selection. The panel receives desktop notifications over the session bus. Appearance settings use a per-user configuration file. Display settings talk to tauWay over wlr-output-management and apply immediately. The image gives its development console account permission through `doas` to run `/sbin/shutdown -p now` and `/sbin/shutdown -r now`.
 
 tauShell will own the desktop experience and tauKit will supply shared controls and appearance, including light and dark themes. The planned applications are tauFiles, tauSettings, tauStore, and tauTerminal. The planned system interfaces are tauLogin, tauUpdate, and tauInstall. Keep package and system privileges in the existing FreeBSD mechanisms until those interfaces have a defined authorization model.

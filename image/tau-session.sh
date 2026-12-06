@@ -66,8 +66,10 @@ case "$XDG_RUNTIME_DIR" in
     /*) ;;
     *) die 'XDG_RUNTIME_DIR must be absolute' ;;
 esac
-[ -d "$XDG_RUNTIME_DIR" ] &&
-    [ "$(stat -f '%u:%Lp' "$XDG_RUNTIME_DIR")" = "$(id -u):700" ] ||
+# GNU stat uses -c. FreeBSD stat uses -f. Both must report the owner and mode 700.
+runtime_owner=$(stat -c '%u:%a' "$XDG_RUNTIME_DIR" 2>/dev/null ||
+    stat -f '%u:%Lp' "$XDG_RUNTIME_DIR" 2>/dev/null || true)
+[ -d "$XDG_RUNTIME_DIR" ] && [ "$runtime_owner" = "$(id -u):700" ] ||
     die 'XDG_RUNTIME_DIR must be a private directory owned by the session user'
 export XDG_RUNTIME_DIR XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=tauOS
 export MOZ_ENABLE_WAYLAND=1

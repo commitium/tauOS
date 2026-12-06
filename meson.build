@@ -1,7 +1,7 @@
 project(
   'tauOS',
   'c',
-  version: '28.0-dev.2',
+  version: '28.0-dev.3',
   license: 'GPL-3.0-only',
   meson_version: '>=1.3',
   default_options: ['c_std=c17', 'warning_level=3'],
@@ -23,6 +23,7 @@ scanner = find_program('wayland-scanner', native: true)
 xdg_shell_xml = protocols.get_variable(pkgconfig: 'pkgdatadir') / 'stable/xdg-shell/xdg-shell.xml'
 workspace_xml = protocols.get_variable(pkgconfig: 'pkgdatadir') / 'staging/ext-workspace/ext-workspace-v1.xml'
 foreign_toplevel_xml = 'protocol/wlr-foreign-toplevel-management-unstable-v1.xml'
+output_management_xml = 'protocol/wlr-output-management-unstable-v1.xml'
 
 xdg_shell_server = custom_target(
   'xdg-shell-server-header',
@@ -38,10 +39,29 @@ layer_shell_server = custom_target(
   command: [scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
+output_management_server = custom_target(
+  'output-management-server-header',
+  input: output_management_xml,
+  output: 'wlr-output-management-unstable-v1-protocol.h',
+  command: [scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+output_management_client_header = custom_target(
+  'output-management-client-header',
+  input: output_management_xml,
+  output: 'wlr-output-management-unstable-v1-client-protocol.h',
+  command: [scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+output_management_client_code = custom_target(
+  'output-management-client-code',
+  input: output_management_xml,
+  output: 'wlr-output-management-unstable-v1-protocol.c',
+  command: [scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
 tauway = executable(
   'tauway',
   ['tauway/main.c', 'tauway/output.c', 'tauway/input.c', 'tauway/layers.c', 'tauway/windows.c',
-    xdg_shell_server, layer_shell_server],
+    xdg_shell_server, layer_shell_server, output_management_server],
   dependencies: [wlroots, wayland_server, pixman, xkbcommon],
   c_args: ['-D_POSIX_C_SOURCE=200809L', '-DWLR_USE_UNSTABLE'],
   install: true,
@@ -71,7 +91,8 @@ if gtk.found() and gtk_layer_shell.found()
       command: [scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
   endforeach
   taupanel = executable('taupanel', ['taushell/panel.c', 'taushell/windows.c',
-    'taushell/settings.c', 'taushell/power.c', 'taushell/notifications.c', panel_protocols],
+    'taushell/settings.c', 'taushell/display.c', 'taushell/power.c', 'taushell/notifications.c',
+    panel_protocols, output_management_client_header, output_management_client_code],
     dependencies: [gtk, gtk_layer_shell, dependency('wayland-client')],
     install: true)
 endif

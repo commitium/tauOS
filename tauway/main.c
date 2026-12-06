@@ -296,6 +296,9 @@ static int run_compositor(enum backend_mode mode) {
 	wl_list_init(&server.new_toplevel.link);
 	wl_list_init(&server.new_popup.link);
 	wl_list_init(&server.new_output.link);
+	wl_list_init(&server.output_apply.link);
+	wl_list_init(&server.output_test.link);
+	wl_list_init(&server.monitors);
 	wl_list_init(&server.new_layer_surface.link);
 	wl_list_init(&server.layout_change.link);
 	wl_list_init(&server.workspace_commit.link);
@@ -335,11 +338,10 @@ static int run_compositor(enum backend_mode mode) {
 	}
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.layout);
 	if (server.scene_layout == NULL || !setup_layers(&server) || !setup_input(&server) ||
-			!setup_window_protocols(&server)) {
+			!setup_window_protocols(&server) || !setup_outputs(&server)) {
 		fputs("tauway: Could not initialize output layout or input\n", stderr);
 		goto cleanup;
 	}
-	setup_outputs(&server);
 
 	server.new_toplevel.notify = handle_toplevel;
 	wl_signal_add(&shell->events.new_toplevel, &server.new_toplevel);
@@ -371,12 +373,13 @@ static int run_compositor(enum backend_mode mode) {
 	status = EXIT_SUCCESS;
 
 cleanup:
+	server.closing = true;
 	wl_display_destroy_clients(server.display);
 	finish_window_protocols(&server);
 	finish_layers(&server);
+	finish_outputs(&server);
 	wl_list_remove(&server.new_toplevel.link);
 	wl_list_remove(&server.new_popup.link);
-	wl_list_remove(&server.new_output.link);
 	if (interrupt != NULL) {
 		wl_event_source_remove(interrupt);
 	}

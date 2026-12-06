@@ -14,7 +14,9 @@ static GtkGrid *open_settings(GtkApplication *app, GtkWidget *button) {
 	gtk_button_clicked(GTK_BUTTON(button));
 	GList *windows = gtk_application_get_windows(app);
 	g_assert_nonnull(windows);
-	return GTK_GRID(gtk_bin_get_child(GTK_BIN(windows->data)));
+	GtkWidget *child = gtk_bin_get_child(GTK_BIN(windows->data));
+	g_assert_true(GTK_IS_NOTEBOOK(child));
+	return GTK_GRID(gtk_notebook_get_nth_page(GTK_NOTEBOOK(child), 0));
 }
 
 static gboolean dark_theme(void) {
