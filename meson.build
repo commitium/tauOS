@@ -18,6 +18,7 @@ wlroots = dependency('wlroots-0.20', version: '>=0.20.0')
 wayland_server = dependency('wayland-server')
 pixman = dependency('pixman-1')
 xkbcommon = dependency('xkbcommon')
+libinput = dependency('libinput', required: false)
 protocols = dependency('wayland-protocols')
 scanner = find_program('wayland-scanner', native: true)
 xdg_shell_xml = protocols.get_variable(pkgconfig: 'pkgdatadir') / 'stable/xdg-shell/xdg-shell.xml'
@@ -61,9 +62,10 @@ output_management_client_code = custom_target(
 tauway = executable(
   'tauway',
   ['tauway/main.c', 'tauway/output.c', 'tauway/input.c', 'tauway/layers.c', 'tauway/windows.c',
-    xdg_shell_server, layer_shell_server, output_management_server],
-  dependencies: [wlroots, wayland_server, pixman, xkbcommon],
-  c_args: ['-D_POSIX_C_SOURCE=200809L', '-DWLR_USE_UNSTABLE'],
+    'tauway/config.c', xdg_shell_server, layer_shell_server, output_management_server],
+  dependencies: [wlroots, wayland_server, pixman, xkbcommon, libinput],
+  c_args: ['-D_POSIX_C_SOURCE=200809L', '-DWLR_USE_UNSTABLE'] +
+    (libinput.found() ? ['-DTAUWAY_LIBINPUT'] : []),
   install: true,
 )
 

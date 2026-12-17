@@ -28,6 +28,9 @@ test(
   timeout: 20,
 )
 
+test('tauway reloads input settings', find_program('sh'),
+  args: [files('input.sh'), tauway], timeout: 30)
+
 display_client = executable(
   'display-client',
   ['display-client.c', xdg_shell_client, xdg_shell_code,

@@ -87,7 +87,8 @@ while :; do
     sleep 1
     tries=$((tries + 1))
 done
-export WAYLAND_DISPLAY
+# Settings sends SIGHUP here to reload keyboard and pointer settings.
+export WAYLAND_DISPLAY TAUWAY_PID=$compositor
 unset DISPLAY WAYLAND_SOCKET
 status=0
 if [ "${TAU_SHELL:-0}" = 1 ]; then

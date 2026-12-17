@@ -94,9 +94,74 @@ void toggle_maximized(struct window *window) {
 	set_window_mode(window, window->mode == WINDOW_MAXIMIZED ? WINDOW_NORMAL : WINDOW_MAXIMIZED);
 }
 
+static struct window *find_window(struct compositor *server, struct wlr_xdg_toplevel *toplevel) {
+	struct window *window;
+	wl_list_for_each(window, &server->windows, mapped) {
+		if (window->toplevel == toplevel) {
+			return window;
+		}
+	}
+	return NULL;
+}
+
+// Center a new window over its parent, or else in the usable area of the output under the
+// pointer. Shift it when another window on the workspace already sits at the same spot.
+static void place_window(struct window *window) {
+	struct compositor *server = window->server;
+	const struct wlr_box *geometry = &window->surface->geometry;
+	struct window *parent = window->toplevel->parent != NULL ?
+		find_window(server, window->toplevel->parent) : NULL;
+	struct wlr_box area;
+	if (parent != NULL) {
+		// The scene places each window's geometry origin at its node position.
+		area = parent->surface->geometry;
+		area.x = parent->tree->node.x;
+		area.y = parent->tree->node.y;
+	} else {
+		struct wlr_output *output = pointer_output(server);
+		if (output == NULL) {
+			output = wlr_output_layout_get_center_output(server->layout);
+		}
+		if (output == NULL) {
+			return;
+		}
+		area = usable_output_area(server, output);
+	}
+	if (area.width <= 0 || area.height <= 0 || geometry->width <= 0 || geometry->height <= 0) {
+		return;
+	}
+	int x = area.x + (area.width - geometry->width) / 2;
+	int y = area.y + (area.height - geometry->height) / 2;
+	if (parent == NULL) {
+		x = x < area.x ? area.x : x;
+		y = y < area.y ? area.y : y;
+	}
+	for (int attempt = 0; attempt < 8; attempt++) {
+		bool taken = false;
+		struct window *other;
+		wl_list_for_each(other, &server->windows, mapped) {
+			if (other != window && other->workspace == server->workspace && other->mode == WINDOW_NORMAL &&
+					other->tree->node.x == x && other->tree->node.y == y) {
+				taken = true;
+				break;
+			}
+		}
+		if (!taken) {
+			break;
+		}
+		x += 24;
+		y += 24;
+	}
+	wlr_scene_node_set_position(&window->tree->node, x, y);
+}
+
 static void handle_map(struct wl_listener *listener, void *event) {
 	(void)event;
 	struct window *window = wl_container_of(listener, window, map);
+	if (!window->placed && window->mode == WINDOW_NORMAL) {
+		place_window(window);
+	}
+	window->placed = true;
 	window->workspace = window->server->workspace;
 	wlr_scene_node_set_enabled(&window->tree->node, true);
 	wl_list_insert(&window->server->windows, &window->mapped);
@@ -265,6 +330,12 @@ static int stop_display(int signal_number, void *data) {
 	return 0;
 }
 
+static int reload_input(int signal_number, void *data) {
+	(void)signal_number;
+	apply_input_settings(data);
+	return 0;
+}
+
 static struct wlr_backend *open_backend(struct wl_event_loop *loop, enum backend_mode mode) {
 	if (mode == HEADLESS) {
 		return wlr_headless_backend_create(loop);
@@ -291,6 +362,7 @@ static int run_compositor(enum backend_mode mode) {
 	struct compositor server = { .exit_on_last_output = mode == NESTED };
 	struct wl_event_source *interrupt = NULL;
 	struct wl_event_source *terminate = NULL;
+	struct wl_event_source *hangup = NULL;
 	int status = EXIT_FAILURE;
 
 	wl_list_init(&server.new_toplevel.link);
@@ -349,7 +421,9 @@ static int run_compositor(enum backend_mode mode) {
 	wl_signal_add(&shell->events.new_popup, &server.new_popup);
 	interrupt = wl_event_loop_add_signal(loop, SIGINT, stop_display, server.display);
 	terminate = wl_event_loop_add_signal(loop, SIGTERM, stop_display, server.display);
-	if (interrupt == NULL || terminate == NULL) {
+	// SIGHUP reloads $XDG_CONFIG_HOME/tauos/input.ini, which tauShell Settings writes.
+	hangup = wl_event_loop_add_signal(loop, SIGHUP, reload_input, &server);
+	if (interrupt == NULL || terminate == NULL || hangup == NULL) {
 		fputs("tauway: Could not register shutdown handlers\n", stderr);
 		goto cleanup;
 	}
@@ -385,6 +459,9 @@ cleanup:
 	}
 	if (terminate != NULL) {
 		wl_event_source_remove(terminate);
+	}
+	if (hangup != NULL) {
+		wl_event_source_remove(hangup);
 	}
 	finish_input(&server);
 	if (server.backend != NULL) {

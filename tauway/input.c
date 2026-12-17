@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <wlr/backend.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_keyboard_group.h>
+#include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_pointer.h>
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
@@ -15,7 +17,12 @@
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/edges.h>
 #include <xkbcommon/xkbcommon.h>
+#ifdef TAUWAY_LIBINPUT
+#include <libinput.h>
+#include <wlr/backend/libinput.h>
+#endif
 
+#include "config.h"
 #include "server.h"
 
 struct input {
@@ -33,12 +40,14 @@ struct input {
 	uint32_t edges;
 	double grab_x, grab_y;
 	struct wlr_box original;
+	struct input_config config;
 };
 
 struct attached_device {
 	struct input *input;
 	struct wl_list link;
 	struct wl_listener destroy;
+	struct wlr_input_device *dev;
 	bool pointer;
 };
 
@@ -107,6 +116,11 @@ void focus_workspace(struct compositor *server) {
 		}
 	}
 	focus_window(server, NULL);
+}
+
+struct wlr_output *pointer_output(struct compositor *server) {
+	struct wlr_cursor *cursor = server->input->cursor;
+	return wlr_output_layout_output_at(server->layout, cursor->x, cursor->y);
 }
 
 struct wlr_seat *compositor_seat(struct compositor *server) {
@@ -315,6 +329,14 @@ static void button(struct wl_listener *listener, void *data) {
 static void axis(struct wl_listener *listener, void *data) {
 	struct input *input = wl_container_of(listener, input, axis);
 	const struct wlr_pointer_axis_event *event = data;
+	if (input->config.natural_scroll) {
+		enum wl_pointer_axis_relative_direction direction =
+			event->relative_direction == WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL ?
+			WL_POINTER_AXIS_RELATIVE_DIRECTION_INVERTED : WL_POINTER_AXIS_RELATIVE_DIRECTION_IDENTICAL;
+		wlr_seat_pointer_notify_axis(input->seat, event->time_msec, event->orientation,
+			-event->delta, -event->delta_discrete, event->source, direction);
+		return;
+	}
 	wlr_seat_pointer_notify_axis(input->seat, event->time_msec, event->orientation,
 		event->delta, event->delta_discrete, event->source, event->relative_direction);
 }
@@ -354,6 +376,93 @@ static void remove_device(struct wl_listener *listener, void *data) {
 	free(device);
 }
 
+static void configure_pointer(struct input *input, struct wlr_input_device *dev) {
+#ifdef TAUWAY_LIBINPUT
+	if (!wlr_input_device_is_libinput(dev)) {
+		return;
+	}
+	struct libinput_device *handle = wlr_libinput_get_device_handle(dev);
+	if (libinput_device_config_tap_get_finger_count(handle) > 0) {
+		libinput_device_config_tap_set_enabled(handle, input->config.tap_to_click ?
+			LIBINPUT_CONFIG_TAP_ENABLED : LIBINPUT_CONFIG_TAP_DISABLED);
+	}
+	if (libinput_device_config_accel_is_available(handle)) {
+		libinput_device_config_accel_set_speed(handle, input->config.pointer_speed);
+	}
+#else
+	(void)input;
+	(void)dev;
+#endif
+}
+
+static struct xkb_keymap *config_keymap(const struct input_config *config) {
+	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	if (context == NULL) {
+		return NULL;
+	}
+	// Empty fields fall back to the XKB_DEFAULT_* environment and then the system default.
+	const struct xkb_rule_names names = {
+		.layout = config->layout[0] != '\0' ? config->layout : NULL,
+		.variant = config->variant[0] != '\0' ? config->variant : NULL,
+		.options = config->options[0] != '\0' ? config->options : NULL,
+	};
+	struct xkb_keymap *keymap = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	xkb_context_unref(context);
+	return keymap;
+}
+
+bool apply_input_settings(struct compositor *server) {
+	struct input *input = server->input;
+	char *path = input_config_path();
+	struct input_config config;
+	bool ok = load_input_config(path, &config);
+	free(path);
+	struct xkb_keymap *keymap = config_keymap(&config);
+	if (keymap == NULL) {
+		fprintf(stderr, "tauway: Keyboard layout \"%s\" is unavailable; keeping the current layout\n",
+			config.layout);
+		memcpy(config.layout, input->config.layout, sizeof(config.layout));
+		memcpy(config.variant, input->config.variant, sizeof(config.variant));
+		memcpy(config.options, input->config.options, sizeof(config.options));
+		ok = false;
+	}
+	input->config = config;
+	struct wlr_keyboard *group = &input->keys->keyboard;
+	if (keymap != NULL) {
+		// Members share the group's keymap, so update every keyboard together.
+		struct wlr_keyboard_group *keys = input->keys;
+		struct attached_device *device;
+		wl_list_for_each(device, &input->devices, link) {
+			if (!device->pointer) {
+				wlr_keyboard_group_remove_keyboard(keys, wlr_keyboard_from_input_device(device->dev));
+			}
+		}
+		ok = wlr_keyboard_set_keymap(group, keymap) && ok;
+		wl_list_for_each(device, &input->devices, link) {
+			if (!device->pointer) {
+				struct wlr_keyboard *keyboard = wlr_keyboard_from_input_device(device->dev);
+				wlr_keyboard_set_keymap(keyboard, keymap);
+				wlr_keyboard_group_add_keyboard(keys, keyboard);
+			}
+		}
+		xkb_keymap_unref(keymap);
+	}
+	wlr_keyboard_set_repeat_info(group, config.repeat_rate, config.repeat_delay);
+	struct attached_device *device;
+	wl_list_for_each(device, &input->devices, link) {
+		if (device->pointer) {
+			configure_pointer(input, device->dev);
+		} else {
+			wlr_keyboard_set_repeat_info(wlr_keyboard_from_input_device(device->dev),
+				config.repeat_rate, config.repeat_delay);
+		}
+	}
+	fprintf(stderr, "tauway: Applied input settings: layout=%s natural-scroll=%s\n",
+		config.layout[0] != '\0' ? config.layout : "default",
+		config.natural_scroll ? "true" : "false");
+	return ok;
+}
+
 static void device(struct wl_listener *listener, void *data) {
 	struct input *input = wl_container_of(listener, input, device);
 	struct wlr_input_device *dev = data;
@@ -372,7 +481,7 @@ static void device(struct wl_listener *listener, void *data) {
 			free(attached);
 			return;
 		}
-		wlr_keyboard_set_repeat_info(keyboard, 25, 600);
+		wlr_keyboard_set_repeat_info(keyboard, input->config.repeat_rate, input->config.repeat_delay);
 		if (!wlr_keyboard_group_add_keyboard(input->keys, keyboard)) {
 			fputs("tauway: Could not attach keyboard\n", stderr);
 			free(attached);
@@ -380,9 +489,11 @@ static void device(struct wl_listener *listener, void *data) {
 		}
 	} else {
 		attached->pointer = true;
+		configure_pointer(input, dev);
 		wlr_cursor_attach_input_device(input->cursor, dev);
 	}
 	attached->input = input;
+	attached->dev = dev;
 	attached->destroy.notify = remove_device;
 	wl_signal_add(&dev->events.destroy, &attached->destroy);
 	wl_list_insert(&input->devices, &attached->link);
@@ -404,16 +515,22 @@ bool setup_input(struct compositor *server) {
 	input->cursor = wlr_cursor_create();
 	input->theme = wlr_xcursor_manager_create(NULL, 24);
 	input->keys = wlr_keyboard_group_create();
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	struct xkb_keymap *keymap = context == NULL ? NULL :
-		xkb_keymap_new_from_names(context, NULL, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	char *path = input_config_path();
+	load_input_config(path, &input->config);
+	free(path);
+	struct xkb_keymap *keymap = config_keymap(&input->config);
+	if (keymap == NULL && input->config.layout[0] != '\0') {
+		fprintf(stderr, "tauway: Keyboard layout \"%s\" is unavailable; using the default\n",
+			input->config.layout);
+		input->config.layout[0] = input->config.variant[0] = input->config.options[0] = '\0';
+		keymap = config_keymap(&input->config);
+	}
 	bool ok = input->seat != NULL && input->cursor != NULL && input->theme != NULL &&
 		input->keys != NULL && keymap != NULL &&
 		wlr_keyboard_set_keymap(&input->keys->keyboard, keymap) &&
 		wlr_data_device_manager_create(server->display) != NULL &&
 		wlr_primary_selection_v1_device_manager_create(server->display) != NULL;
 	xkb_keymap_unref(keymap);
-	xkb_context_unref(context);
 	if (!ok) {
 		if (input->keys != NULL) wlr_keyboard_group_destroy(input->keys);
 		if (input->theme != NULL) wlr_xcursor_manager_destroy(input->theme);
@@ -423,7 +540,8 @@ bool setup_input(struct compositor *server) {
 	}
 	server->input = input;
 	wl_list_init(&input->devices);
-	wlr_keyboard_set_repeat_info(&input->keys->keyboard, 25, 600);
+	wlr_keyboard_set_repeat_info(&input->keys->keyboard, input->config.repeat_rate,
+		input->config.repeat_delay);
 	wlr_seat_set_keyboard(input->seat, &input->keys->keyboard);
 	wlr_cursor_attach_output_layout(input->cursor, server->layout);
 	wlr_cursor_set_xcursor(input->cursor, input->theme, "default");

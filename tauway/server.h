@@ -51,6 +51,7 @@ struct window {
 	struct wlr_foreign_toplevel_handle_v1 *foreign;
 	struct wl_list mapped;
 	unsigned workspace;
+	bool placed;
 	enum window_mode mode;
 	struct wlr_box restore;
 };
@@ -65,10 +66,12 @@ void set_usable_output_area(struct wlr_output *output, const struct wlr_box *box
 void add_popup(struct wlr_xdg_popup *popup, struct wlr_scene_tree *parent);
 bool setup_input(struct compositor *server);
 void finish_input(struct compositor *server);
+bool apply_input_settings(struct compositor *server);
 void focus_window(struct compositor *server, struct window *window);
 void focus_workspace(struct compositor *server);
 void switch_workspace(struct compositor *server, unsigned workspace, bool move_focused);
 struct wlr_seat *compositor_seat(struct compositor *server);
+struct wlr_output *pointer_output(struct compositor *server);
 bool setup_window_protocols(struct compositor *server);
 void finish_window_protocols(struct compositor *server);
 void workspace_output_enter(struct compositor *server, struct wlr_output *output);
