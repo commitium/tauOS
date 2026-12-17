@@ -67,7 +67,7 @@ mount -t devfs devfs "$root/dev"
 mounted=yes
 pkg -r "$root" -o PKG_CACHEDIR=/var/cache/pkg install -y -r FreeBSD-ports \
     pkg bash coreutils wlroots020 firefox foot ca_root_nss dejavu dbus gtk3 gtk-layer-shell doas \
-    xdg-utils xorg-server xinit xauth xf86-video-scfb xf86-input-libinput
+    adwaita-icon-theme librsvg2-rust libinput xdg-utils xorg-server xinit xauth xf86-video-scfb xf86-input-libinput
 
 printf 'Packaging tauWay %s\n' "$version"
 package_root="$work/tauway"
@@ -110,7 +110,8 @@ licenses: ["GPLv3"]
 annotations: { tauos_release: "$version" }
 deps: {
 EOF
-    for package in wlroots020 wayland pixman libxkbcommon dbus foot firefox gtk3 gtk-layer-shell pkg; do
+    for package in wlroots020 wayland pixman libxkbcommon libinput dbus foot firefox gtk3 gtk-layer-shell \
+            adwaita-icon-theme librsvg2-rust pkg; do
         entry=$(pkg -r "$root" query '%o %v' "$package")
         [ -n "$entry" ] || die "Missing installed dependency: $package"
         printf '  %s: { origin: "%s", version: "%s" },\n' \

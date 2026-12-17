@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "notifications.h"
+#include "style.h"
 #include "tauos-version.h"
 
 #define NOTIFICATIONS_NAME "org.freedesktop.Notifications"
@@ -13,7 +14,9 @@ enum close_reason { EXPIRED = 1, DISMISSED, CLOSED_BY_CALL, EVICTED };
 
 struct notification_center {
 	GtkApplication *app;
-	GtkWidget *button, *window, *list;
+	GtkWidget *button, *badge, *window, *list;
+	TauNotificationPresenter present;
+	gpointer present_data;
 	GDBusConnection *bus;
 	GDBusNodeInfo *interface;
 	guint owner_id, registration_id;
@@ -157,6 +160,9 @@ static void handle_notify(struct notification_center *center, const char *sender
 	}
 	g_dbus_method_invocation_return_value(invocation, g_variant_new("(u)", item->id));
 	refresh_history(center);
+	if (center->present != NULL && center->window == NULL) {
+		center->present(item->app, item->summary, item->body, center->present_data);
+	}
 }
 
 static void handle_method(GDBusConnection *bus, const char *sender, const char *path,
@@ -246,7 +252,9 @@ static GtkWidget *text_label(const char *text) {
 
 static GtkWidget *history_row(struct notification *item) {
 	GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-	gtk_container_set_border_width(GTK_CONTAINER(row), 8);
+	tau_style_add_class(row, "card");
+	gtk_widget_set_margin_bottom(row, 8);
+	gtk_container_set_border_width(GTK_CONTAINER(row), 12);
 	GtkWidget *text = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
 	gtk_box_pack_start(GTK_BOX(row), text, TRUE, TRUE, 0);
 	g_autofree char *time = g_date_time_format(item->time, "%H:%M");
@@ -254,6 +262,7 @@ static GtkWidget *history_row(struct notification *item) {
 		? g_strdup_printf("%s  ·  %s", item->app, time) : g_strdup(time);
 	GtkWidget *meta = text_label(byline);
 	gtk_style_context_add_class(gtk_widget_get_style_context(meta), GTK_STYLE_CLASS_DIM_LABEL);
+	tau_style_add_class(meta, "tau-dim");
 	gtk_box_pack_start(GTK_BOX(text), meta, FALSE, FALSE, 0);
 	GtkWidget *summary = text_label(item->summary);
 	PangoAttrList *attributes = pango_attr_list_new();
@@ -267,6 +276,7 @@ static GtkWidget *history_row(struct notification *item) {
 		gtk_box_pack_start(GTK_BOX(text), body, FALSE, FALSE, 0);
 	}
 	GtkWidget *dismiss = gtk_button_new_with_label("Dismiss");
+	tau_style_add_class(dismiss, "flat");
 	gtk_widget_set_valign(dismiss, GTK_ALIGN_START);
 	g_signal_connect(dismiss, "clicked", G_CALLBACK(dismiss_notification), item);
 	gtk_box_pack_end(GTK_BOX(row), dismiss, FALSE, FALSE, 0);
@@ -281,7 +291,14 @@ static void refresh_history(struct notification_center *center) {
 	}
 	g_autofree char *label = unread == 0 ? g_strdup("Notifications") :
 		g_strdup_printf("Notifications (%u)", unread);
-	gtk_button_set_label(GTK_BUTTON(center->button), label);
+	g_autofree char *count = g_strdup_printf("%u", unread);
+	gtk_label_set_text(GTK_LABEL(center->badge), unread > 99 ? "99+" : count);
+	gtk_widget_set_visible(center->badge, unread > 0);
+	gtk_widget_set_tooltip_text(center->button, label);
+	AtkObject *accessible = gtk_widget_get_accessible(center->button);
+	if (accessible != NULL) {
+		atk_object_set_name(accessible, label);
+	}
 	if (center->list == NULL) {
 		return;
 	}
@@ -296,8 +313,10 @@ static void refresh_history(struct notification_center *center) {
 	if (g_queue_is_empty(&center->history)) {
 		GtkWidget *empty = text_label(center->available ? "No notifications" :
 			"Notification service unavailable in this session");
-		gtk_widget_set_margin_start(empty, 8);
-		gtk_widget_set_margin_top(empty, 8);
+		gtk_label_set_xalign(GTK_LABEL(empty), 0.5);
+		gtk_label_set_justify(GTK_LABEL(empty), GTK_JUSTIFY_CENTER);
+		tau_style_add_class(empty, "tau-dim");
+		gtk_widget_set_margin_top(empty, 48);
 		gtk_list_box_insert(GTK_LIST_BOX(center->list), empty, -1);
 	}
 	gtk_widget_show_all(center->list);
@@ -322,16 +341,20 @@ static void open_history(GtkButton *button, gpointer data) {
 		item->unread = FALSE;
 	}
 	center->window = gtk_application_window_new(center->app);
+	tau_style_add_class(center->window, "tau-window");
 	gtk_window_set_title(GTK_WINDOW(center->window), "Notifications");
-	gtk_window_set_default_size(GTK_WINDOW(center->window), 400, 360);
+	gtk_window_set_default_size(GTK_WINDOW(center->window), 420, 480);
 	g_signal_connect(center->window, "destroy", G_CALLBACK(close_history), center);
-	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-	gtk_container_set_border_width(GTK_CONTAINER(box), 8);
-	gtk_container_add(GTK_CONTAINER(center->window), box);
-	GtkWidget *clear = gtk_button_new_with_label("Clear history");
-	gtk_widget_set_halign(clear, GTK_ALIGN_END);
+	GtkWidget *header = gtk_header_bar_new();
+	gtk_header_bar_set_title(GTK_HEADER_BAR(header), "Notifications");
+	gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(header), TRUE);
+	gtk_window_set_titlebar(GTK_WINDOW(center->window), header);
+	GtkWidget *clear = gtk_button_new_with_label("Clear All");
 	g_signal_connect(clear, "clicked", G_CALLBACK(clear_history), center);
-	gtk_box_pack_start(GTK_BOX(box), clear, FALSE, FALSE, 0);
+	gtk_header_bar_pack_start(GTK_HEADER_BAR(header), clear);
+	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+	gtk_container_set_border_width(GTK_CONTAINER(box), 12);
+	gtk_container_add(GTK_CONTAINER(center->window), box);
 	GtkWidget *scroll = gtk_scrolled_window_new(NULL, NULL);
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
 	gtk_box_pack_start(GTK_BOX(box), scroll, TRUE, TRUE, 0);
@@ -363,12 +386,36 @@ static void stop_notifications(GtkWidget *widget, gpointer data) {
 GtkWidget *tau_notifications_button_new(GtkApplication *app) {
 	struct notification_center *center = g_new0(struct notification_center, 1);
 	center->app = app;
-	center->button = gtk_button_new_with_label("Notifications");
+	center->button = gtk_button_new();
+	GtkWidget *content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+	const char *bell = "preferences-system-notifications-symbolic";
+	GtkWidget *icon = gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), bell) ?
+		gtk_image_new_from_icon_name(bell, GTK_ICON_SIZE_BUTTON) : gtk_label_new("Notifications");
+	center->badge = gtk_label_new(NULL);
+	tau_style_add_class(center->badge, "tau-badge");
+	gtk_widget_set_valign(center->badge, GTK_ALIGN_CENTER);
+	gtk_widget_set_no_show_all(center->badge, TRUE);
+	gtk_box_pack_start(GTK_BOX(content), icon, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(content), center->badge, FALSE, FALSE, 0);
+	gtk_container_add(GTK_CONTAINER(center->button), content);
+	g_object_set_data(G_OBJECT(center->button), "tau-notifications", center);
 	center->interface = g_dbus_node_info_new_for_xml(notifications_xml, NULL);
 	g_assert(center->interface != NULL);
 	center->owner_id = g_bus_own_name(G_BUS_TYPE_SESSION, NOTIFICATIONS_NAME,
 		G_BUS_NAME_OWNER_FLAGS_DO_NOT_QUEUE, register_service, acquire_service, lose_service, center, NULL);
 	g_signal_connect(center->button, "clicked", G_CALLBACK(open_history), center);
 	g_signal_connect(center->button, "destroy", G_CALLBACK(stop_notifications), center);
+	refresh_history(center);
 	return center->button;
+}
+
+void tau_notifications_set_presenter(GtkWidget *button, TauNotificationPresenter present, gpointer data) {
+	struct notification_center *center = g_object_get_data(G_OBJECT(button), "tau-notifications");
+	g_return_if_fail(center != NULL);
+	center->present = present;
+	center->present_data = data;
+}
+
+void tau_notifications_open(GtkWidget *button) {
+	gtk_button_clicked(GTK_BUTTON(button));
 }

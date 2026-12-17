@@ -77,8 +77,9 @@ install_data('tap/tap.sh', install_dir: get_option('bindir'), rename: 'tap',
 gtk = dependency('gtk+-3.0', required: false)
 gtk_layer_shell = dependency('gtk-layer-shell-0', required: false, include_type: 'system')
 if gtk.found()
-  taushell = executable('taushell', 'taushell/launcher.c', dependencies: [gtk, dependency('gio-unix-2.0')],
-    install: true)
+  gio_unix = dependency('gio-unix-2.0')
+  taushell = executable('taushell', ['taushell/launcher.c', 'taushell/style.c'],
+    dependencies: [gtk, gio_unix], install: true)
 endif
 if gtk.found() and gtk_layer_shell.found()
   panel_protocols = []
@@ -94,8 +95,9 @@ if gtk.found() and gtk_layer_shell.found()
   endforeach
   taupanel = executable('taupanel', ['taushell/panel.c', 'taushell/windows.c',
     'taushell/settings.c', 'taushell/display.c', 'taushell/power.c', 'taushell/notifications.c',
+    'taushell/input.c', 'taushell/style.c',
     panel_protocols, output_management_client_header, output_management_client_code],
-    dependencies: [gtk, gtk_layer_shell, dependency('wayland-client')],
+    dependencies: [gtk, gtk_layer_shell, gio_unix, dependency('wayland-client')],
     install: true)
 endif
 

@@ -11,3 +11,8 @@ update-mime-database /usr/local/share/mime
 update-desktop-database /usr/local/share/applications
 test -s /usr/local/share/mime/mime.cache
 gdk-pixbuf-csource /usr/local/share/icons/AdwaitaLegacy/16x16/status/image-missing.png >/dev/null
+# tauShell's panel uses symbolic SVG icons from Adwaita.
+gtk-update-icon-cache -f /usr/local/share/icons/Adwaita
+symbolic=$(find /usr/local/share/icons/Adwaita -name 'system-shutdown-symbolic.svg' | head -1)
+test -n "$symbolic"
+gdk-pixbuf-csource "$symbolic" >/dev/null

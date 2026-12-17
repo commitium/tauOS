@@ -64,9 +64,10 @@ export WAYLAND_DISPLAY=wayland-0
 "$xdotool" windowfocus --sync "$output"
 "$xdotool" mousemove --window "$output" 45 "$((height - zone / 2))" click 1
 await_log 'xdg_surface#[0-9]+\.ack_configure\('
-await_log 'zwlr_foreign_toplevel_handle_v1#[0-9]+\.title\("tauShell Applications"\)'
+await_log 'zwlr_foreign_toplevel_handle_v1#[0-9]+\.title\("Applications"\)'
 await_log 'ext_workspace_handle_v1#[0-9]+\.name\("3"\)'
-"$xdotool" mousemove --window "$output" 310 "$((height - zone / 2))" click 1
+# Panel layout: Apps, Terminal, Web, then workspaces 1-3, then the running windows.
+"$xdotool" mousemove --window "$output" 259 "$((height - zone / 2))" click 1
 await_log 'ext_workspace_handle_v1#[0-9]+\.activate\('
 "$xdotool" key Return
 sleep 1
@@ -75,7 +76,7 @@ sleep 1
 "$xdotool" key alt+F1 Return
 sleep 1
 [ ! -f "$work/launched" ]
-"$xdotool" mousemove --window "$output" 390 "$((height - zone / 2))" click 1
+"$xdotool" mousemove --window "$output" 330 "$((height - zone / 2))" click 1
 await_log 'zwlr_foreign_toplevel_handle_v1#[0-9]+\.activate\('
 "$xdotool" key Return
 attempts=0
@@ -85,7 +86,11 @@ until [ -f "$work/launched" ]; do
     attempts=$((attempts + 1))
 done
 
-"$xdotool" mousemove --window "$output" "$((width - 30))" "$((height - zone / 2))" click 1
+# The power button opens the session dialog with Log Out focused.
+"$xdotool" mousemove --window "$output" "$((width - 25))" "$((height - zone / 2))" click 1
+await_log 'zwlr_foreign_toplevel_handle_v1#[0-9]+\.title\("Power"\)'
+sleep 1
+"$xdotool" key Return
 wait "$desktop"
 desktop=
 [ ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]

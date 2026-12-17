@@ -67,15 +67,16 @@ if xvfb.found()
   dbus = find_program('dbus-run-session', required: false)
   if gtk.found() and dbus.found()
     appearance_test = executable('appearance-test',
-      ['appearance.c', '../taushell/settings.c', '../taushell/display.c',
+      ['appearance.c', '../taushell/settings.c', '../taushell/display.c', '../taushell/input.c',
+        '../taushell/style.c',
         output_management_client_header, output_management_client_code],
-      include_directories: include_directories('../taushell'),
+      include_directories: include_directories('..', '../taushell'),
       dependencies: [gtk, wayland_client])
     test('tauShell persists appearance settings', find_program('sh'),
       args: [files('nested.sh'), 'x11', xvfb.full_path(), files('appearance.sh'),
         appearance_test, dbus.full_path()])
     notification_test = executable('notification-test',
-      ['notifications.c', '../taushell/notifications.c'],
+      ['notifications.c', '../taushell/notifications.c', '../taushell/style.c'],
       include_directories: include_directories('..', '../taushell'), dependencies: gtk)
     test('tauShell notification lifecycle', find_program('sh'),
       args: [files('nested.sh'), 'x11', xvfb.full_path(), files('appearance.sh'),

@@ -170,7 +170,6 @@ static void rebuild_display(struct tau_display *display) {
 		struct tau_mode *shown = current_mode(head);
 		GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		gtk_widget_set_name(card, "tau-output");
-		gtk_container_set_border_width(GTK_CONTAINER(card), 14);
 		if (head->description != NULL) {
 			gtk_widget_set_tooltip_text(card, head->description);
 		}
@@ -178,11 +177,13 @@ static void rebuild_display(struct tau_display *display) {
 		GtkWidget *titles = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
 		GtkWidget *title = gtk_label_new(head->name != NULL ? head->name : "Display");
 		gtk_widget_set_name(title, "tau-output-name");
+		gtk_style_context_add_class(gtk_widget_get_style_context(title), "tau-heading");
 		gtk_label_set_xalign(GTK_LABEL(title), 0);
 		gtk_box_pack_start(GTK_BOX(titles), title, FALSE, FALSE, 0);
 		if (head->description != NULL && head->description[0] != '\0') {
 			GtkWidget *detail = gtk_label_new(head->description);
 			gtk_widget_set_name(detail, "tau-output-detail");
+			gtk_style_context_add_class(gtk_widget_get_style_context(detail), "tau-dim");
 			gtk_label_set_xalign(GTK_LABEL(detail), 0);
 			gtk_label_set_line_wrap(GTK_LABEL(detail), TRUE);
 			gtk_box_pack_start(GTK_BOX(titles), detail, FALSE, FALSE, 0);
@@ -202,6 +203,7 @@ static void rebuild_display(struct tau_display *display) {
 			g_strdup_printf("%d × %d  ·  %s", shown->width, shown->height, scale_text);
 		GtkWidget *summary_label = gtk_label_new(summary);
 		gtk_widget_set_name(summary_label, "tau-output-summary");
+		gtk_style_context_add_class(gtk_widget_get_style_context(summary_label), "tau-dim");
 		gtk_label_set_xalign(GTK_LABEL(summary_label), 0);
 		gtk_box_pack_start(GTK_BOX(titles), summary_label, FALSE, FALSE, 0);
 
@@ -527,17 +529,14 @@ GtkWidget *tau_display_page(void) {
 	if (gdk == NULL || !GDK_IS_WAYLAND_DISPLAY(gdk)) {
 		GtkWidget *label = gtk_label_new("Display configuration is available in a tauWay session.");
 		gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
-		gtk_widget_set_margin_start(label, 18);
-		gtk_widget_set_margin_end(label, 18);
-		gtk_widget_set_margin_top(label, 18);
-		gtk_widget_set_margin_bottom(label, 18);
+		gtk_label_set_xalign(GTK_LABEL(label), 0);
+		gtk_style_context_add_class(gtk_widget_get_style_context(label), "tau-dim");
 		return label;
 	}
 
 	struct tau_display *display = g_new0(struct tau_display, 1);
 	display->heads = g_ptr_array_new_with_free_func(free_head);
 	GtkWidget *page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
-	gtk_container_set_border_width(GTK_CONTAINER(page), 18);
 	display->rows = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
 	gtk_box_pack_start(GTK_BOX(page), display->rows, TRUE, TRUE, 0);
 	GtkWidget *status = gtk_label_new("Waiting for displays.");

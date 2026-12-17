@@ -110,13 +110,13 @@ int main(void) {
 		PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, notification_closed, &received, NULL);
 	guint32 id = notify(bus, 0, "First summary", 0);
 	g_assert_cmpuint(notify(bus, id, "Updated summary", 0), ==, id);
-	g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(button)), ==, "Notifications (1)");
+	g_assert_cmpstr(gtk_widget_get_tooltip_text(button), ==, "Notifications (1)");
 	gtk_button_clicked(GTK_BUTTON(button));
 	GtkWidget *window = gtk_application_get_windows(app)->data;
 	g_assert_true(has_label(window, "Updated summary"));
 	g_assert_true(has_label(window, "A <b>plain</b> message"));
 	g_assert_false(has_label(window, "First summary"));
-	g_assert_cmpstr(gtk_button_get_label(GTK_BUTTON(button)), ==, "Notifications");
+	g_assert_cmpstr(gtk_widget_get_tooltip_text(button), ==, "Notifications");
 
 	g_autoptr(GVariant) closed = call_method(bus, "CloseNotification", g_variant_new("(u)", id), NULL);
 	g_assert_nonnull(closed);

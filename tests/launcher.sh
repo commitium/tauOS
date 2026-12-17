@@ -31,7 +31,7 @@ export XDG_DATA_DIRS="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CURRENT_DES
 export LAUNCH_RESULT="$work/launched"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_CONFIG_HOME"
-for data in glib-2.0 icons mime; do
+for data in glib-2.0 glycin-loaders icons mime; do
     if [ -d "$gtk_data/$data" ]; then
         ln -s "$gtk_data/$data" "$XDG_DATA_HOME/$data"
     fi
