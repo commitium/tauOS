@@ -92,6 +92,24 @@ tap -r neovim
 
 Follow the verification status and outstanding shell work in [DEV3_PROGRESS.md](DEV3_PROGRESS.md).
 
+### Toward 28.0-beta.1
+
+The refreshed tauShell has a themed panel with notification banners, a searchable launcher, and a Settings window with Appearance, Displays, Keyboard & Pointer and About pages. tauWay reads `~/.config/tauos/input.ini` for keyboard layout, key repeat, natural scrolling, tap-to-click and pointer speed, and reloads it on SIGHUP. Settings saves that file and signals the compositor.
+
+```ini
+[Keyboard]
+layout=nl
+repeat-delay=600
+repeat-rate=25
+
+[Pointer]
+natural-scroll=true
+tap-to-click=true
+speed=0.0
+```
+
+The release gates and their status are in [BETA1_PROGRESS.md](BETA1_PROGRESS.md).
+
 ### Run a manual headless session
 
 Start the compositor with a private runtime directory.
@@ -107,10 +125,10 @@ From another terminal under the same account, set `XDG_RUNTIME_DIR` to that dire
 
 | Version | Codename | Target date |
 | --- | --- | --- |
-| 28.0 | Amsterdam | April 8, 2027 |
-| 29.0 | Stockholm | April 9, 2028 |
-| 30.0 | Copenhagen | April 10, 2029 |
-| 31.0 | Oslo | April 11, 2030 |
+| 28.0 | Amsterdam | January 24, 2027 |
+| 29.0 | Stockholm | January 25, 2028 |
+| 30.0 | Copenhagen | January 26, 2029 |
+| 31.0 | Oslo | January 27, 2030 |
 
 First-party binaries derive their release version from the top-level Meson project. Upstream dependencies retain their own versions. See [the architecture notes](docs/architecture.md) for development choices and milestones.
 
